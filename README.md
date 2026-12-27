@@ -1,0 +1,17 @@
+# Quality of Craft 1.0.0 (Fabric, Minecraft 1.21.11)
+
+Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
+Or push to GitHub and run the "build" workflow under Actions.
+
+Uses Yarn names. Code is in `src/main/java/com/qualityofcraft/`:
+- `QualityOfCraft.java` keybinds and startup
+- `MenuScreen.java` the menu
+- `Theme.java` menu font and colors
+- `MenuButton.java` the title screen and pause menu button
+- `Toast.java` the message at the top when you use a module's key
+- `Freecam.java` the Freecam module
+- `Speed.java` the Speed module
+- `AutoStep.java`, `Fly.java`, `Jesus.java`, `NoFallDamage.java`, `AutoSwing.java`, `Critical.java`,
+  `AirJump.java`, `SpeedMine.java` and `PacketMine.java`, the other modules
+- `Config.java` saved settings
+- `mixin/` hooks for the camera, mouse look and blocking clicks

@@ -1,0 +1,61 @@
+package com.qualityofcraft;
+
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Style;
+import net.minecraft.text.StyleSpriteSource;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+
+/** Menu font and colors. */
+public final class Theme {
+    public static final String[] FONTS = {"rounded", "uniform", "default", "code", "terminal", "cursive"};
+    public static final String[] FONT_NAMES = {"Rounded", "Uniform", "Default", "Code", "Terminal", "Cursive"};
+
+    public static final int PINK_HUE = 313;
+    // Pink, purple, blue, teal, green, gold, red, gray
+    public static final int[] PRESETS = {PINK_HUE, 270, 215, 175, 125, 38, 352, -1};
+
+    /** Recolors one of the original pink/plum colors to the chosen hue. */
+    public static int color(int argb) {
+        return shift(argb, Config.themeHue, Config.themeGray);
+    }
+
+    public static int shift(int argb, int hue, boolean gray) {
+        float r = ((argb >> 16) & 255) / 255f, g = ((argb >> 8) & 255) / 255f, b = (argb & 255) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), d = max - min;
+        if (d == 0 || (!gray && hue == PINK_HUE)) return argb; // white stays white, pink stays exact
+        float h;
+        if (max == r) h = 60 * ((g - b) / d);
+        else if (max == g) h = 60 * ((b - r) / d + 2);
+        else h = 60 * ((r - g) / d + 4);
+        h = ((h + hue - PINK_HUE) % 360 + 360) % 360;
+        return (argb & 0xFF000000) | hsv(h, gray ? 0 : d / max, max);
+    }
+
+    private static int hsv(float h, float s, float v) {
+        float c = v * s, m = v - c;
+        float x = c * (1 - Math.abs((h / 60) % 2 - 1));
+        float r = 0, g = 0, b = 0;
+        switch ((int) (h / 60) % 6) {
+            case 0: r = c; g = x; break;
+            case 1: r = x; g = c; break;
+            case 2: g = c; b = x; break;
+            case 3: g = x; b = c; break;
+            case 4: r = x; b = c; break;
+            default: r = c; b = x; break;
+        }
+        return Math.round((r + m) * 255) << 16 | Math.round((g + m) * 255) << 8 | Math.round((b + m) * 255);
+    }
+
+    public static MutableText text(String s) {
+        return apply(Text.literal(s), Config.font);
+    }
+
+    public static MutableText apply(MutableText text, String font) {
+        if (font.equals("default")) return text;
+        Identifier id = font.equals("uniform")
+                ? Identifier.of("minecraft", "uniform")
+                : Identifier.of("quality_of_craft", font);
+        return text.fillStyle(Style.EMPTY.withFont(new StyleSpriteSource.Font(id)));
+    }
+}

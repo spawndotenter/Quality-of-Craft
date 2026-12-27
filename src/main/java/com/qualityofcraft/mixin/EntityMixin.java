@@ -1,0 +1,37 @@
+package com.qualityofcraft.mixin;
+
+import com.qualityofcraft.AutoStep;
+import com.qualityofcraft.Freecam;
+import com.qualityofcraft.Jesus;
+import com.qualityofcraft.Speed;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.MovementType;
+import net.minecraft.util.math.Vec3d;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(Entity.class) // Entity
+public abstract class EntityMixin {
+    @Inject(method = "getStepHeight", at = @At("RETURN"), cancellable = true)
+    private void qoc$step(CallbackInfoReturnable<Float> cir) {
+        cir.setReturnValue(AutoStep.stepHeight((Entity) (Object) this, cir.getReturnValue()));
+    }
+
+    @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
+    private Vec3d qoc$speed(Vec3d value, MovementType type, Vec3d movement) {
+        Entity self = (Entity) (Object) this;
+        return Jesus.rise(self, type, Speed.apply(self, type, value));
+    }
+
+    @Inject(method = "changeLookDirection", at = @At("HEAD"), cancellable = true)
+    private void qoc$look(double dx, double dy, CallbackInfo ci) {
+        if (Freecam.active && (Object) this == Freecam.owner) {
+            Freecam.look(dx, dy);
+            ci.cancel();
+        }
+    }
+}

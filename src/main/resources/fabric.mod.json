@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "quality_of_craft",
+  "version": "1.0.0",
+  "name": "Quality of Craft",
+  "description": "Quality of life features. Press ~ to open the menu.",
+  "icon": "assets/quality_of_craft/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.qualityofcraft.QualityOfCraft"]
+  },
+  "mixins": ["quality_of_craft.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
