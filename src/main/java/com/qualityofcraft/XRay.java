@@ -1,6 +1,5 @@
 package com.qualityofcraft;
 
-import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
@@ -21,12 +20,6 @@ import net.minecraft.world.BlockRenderView;
 public final class XRay {
     public static volatile boolean active; // chunks are built on other threads
 
-    // Besides anything called "..._ore". Chests and other special blocks always stay visible.
-    private static final Set<String> VALUABLE = Set.of("ancient_debris", "gilded_blackstone",
-            "raw_iron_block", "raw_copper_block", "raw_gold_block", "coal_block", "iron_block", "gold_block",
-            "diamond_block", "emerald_block", "lapis_block", "redstone_block", "netherite_block",
-            "budding_amethyst", "spawner", "trial_spawner", "vault", "end_portal_frame");
-
     private XRay() {}
 
     public static void toggle() {
@@ -45,13 +38,18 @@ public final class XRay {
         return active && Config.xrayTransparency > 0;
     }
 
+    /** Nothing but ores (and liquids) is drawn at all. */
+    public static boolean oresOnly() {
+        return active && Config.xrayTransparency >= 100;
+    }
+
     public static boolean hidesLiquids() {
         return hiding() && !Config.xrayLiquids;
     }
 
     static boolean shows(Block block) {
         String name = Registries.BLOCK.getId(block).getPath();
-        return name.endsWith("_ore") || VALUABLE.contains(name);
+        return name.endsWith("_ore") || name.equals("ancient_debris");
     }
 
     /** Wraps every block's model once, as the game loads its resources. */

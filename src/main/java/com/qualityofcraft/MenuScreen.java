@@ -582,8 +582,8 @@ public class MenuScreen extends Screen {
             description(ctx, "Click blocks, or hold and sweep over",
                     "them, to queue them for mining. They", "go red. Click a waiting one to drop it.");
         } else if (module == XRAY) {
-            description(ctx, "See ores and other valuables through",
-                    "the ground. 100% hides ordinary blocks,", "lower keeps them faintly visible.");
+            description(ctx, "Makes every block invisible except ores.",
+                    "Lower the transparency to keep the", "other blocks faintly visible.");
             stepper(ctx, "Block transparency", Config.xrayTransparency + "%", 92, mx, my);
             textFit(ctx, "Show liquids", 126, 121, 1f, 150, WHITE);
             button(ctx, Config.xrayLiquids ? "ON" : "OFF", 290, 116, 108, mx, my);
