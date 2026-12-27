@@ -629,7 +629,7 @@ public class PlayTest implements FabricClientGameTest {
         }
         clickMenu(364, 25); // no room for another
         check("up to 20", game.computeOnClient(mc -> Profiles.all.size()) == 20, game.computeOnClient(mc -> Profiles.all.size()));
-        input.scroll(20);
+        input.scroll(40);
         game.waitTicks(1);
         game.takeScreenshot("profiles-full");
         String names = game.computeOnClient(mc -> { Profiles.find(); return Profiles.all.get(0).name + Profiles.all.get(0).parts + Profiles.all.get(19).name; });
