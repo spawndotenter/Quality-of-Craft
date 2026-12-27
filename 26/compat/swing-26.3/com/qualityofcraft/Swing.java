@@ -5,6 +5,6 @@ import net.minecraft.world.InteractionHand;
 
 final class Swing {
     static void hand(LocalPlayer player) {
-        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
     }
 }
