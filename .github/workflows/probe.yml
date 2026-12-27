@@ -1,0 +1,39 @@
+name: probe
+on:
+  push:
+    branches: [multi-version]
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  signatures:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { mc: ['1.21.11'] }
+    name: signatures (${{ matrix.mc }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.2.1' }
+      - run: |
+          echo 'tasks.register("printClasspath") { def cp = sourceSets.main.compileClasspath; doLast { new File(projectDir, "cp.txt").text = cp.asPath } }' >> build.gradle; gradle printClasspath
+      - name: OUTPUT
+        run: |
+          CP="$(cat cp.txt)"
+          code() { echo "@@@CODE $1#$2"; javap -p -c -cp "$CP" "$1" | awk -v m=" $2\\\\(" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|ldc|if" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//' | head -${3:-90}; }
+          sig() { echo "@@@CODE $1#sig"; javap -p -cp "$CP" "$1" | head -${2:-60}; }
+          C=net.minecraft.client; E=net.minecraft.entity
+          code $C.render.chunk.SectionBuilder build 120
+          sig $C.render.block.FluidRenderer; code $C.render.block.FluidRenderer render 60
+          javap -p -cp "$CP" $C.render.WorldRenderer | grep -iE "lightmap|reload|scheduleTerrain" ; code $C.render.WorldRenderer getLightmapCoordinates
+          code $C.render.GameRenderer updateCrosshairTarget 120; code $C.render.GameRenderer findCrosshairTarget 120; code $C.network.ClientPlayerEntity getCrosshairTarget 120
+          code $E.projectile.ProjectileUtil raycast 120; code $E.projectile.ProjectileUtil getEntityCollision 60; sig $E.projectile.ProjectileUtil
+          code $E.Entity getTargetingMargin
+          code $E.player.PlayerEntity getBlockInteractionRange; code $E.player.PlayerEntity getEntityInteractionRange; code $E.player.PlayerEntity canInteractWithBlockAt; code $E.player.PlayerEntity canInteractWithEntityIn;  code $E.player.PlayerEntity canAttackEntityIn; code $E.player.PlayerEntity getAttackRange
+          sig net.minecraft.component.type.AttackRangeComponent; code net.minecraft.component.type.AttackRangeComponent getHitResult 100; code net.minecraft.component.type.AttackRangeComponent isWithinRange; code net.minecraft.component.type.AttackRangeComponent getEffectiveMaxRange
+          code net.minecraft.server.network.ServerPlayNetworkHandler onPlayerInteractEntity; code net.minecraft.server.network.ServerPlayNetworkHandler onPlayerInteractBlock; code net.minecraft.server.network.ServerPlayerInteractionManager processBlockBreakingAction 30
+          sig net.minecraft.client.input.CharInput; javap -p -cp "$CP" net.minecraft.client.option.KeyBinding | head -50
+          for c in net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel net.fabricmc.fabric.api.renderer.v1.model.FabricBlockStateModel net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier\$AfterBakeBlock net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin\$Context net.minecraft.client.render.BlockRenderLayer; do sig $c; done
+          javap -p -cp "$CP" net.minecraft.client.MinecraftClient | grep -iE "culling|scheduleBlockRerender"
