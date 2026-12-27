@@ -23,6 +23,6 @@ jobs:
         run: |
           cd 26; CP="$(cat cp.txt)"; S=net.minecraft.server.network.ServerGamePacketListenerImpl
           code() { echo "@@@CODE $1#$2"; javap -p -c -cp "$CP" "$1" | awk -v m=" $2\\\\(" '$0 ~ m && /;$/ && !/invoke/{p=1} p{print} p&&/^$/{exit}' | grep -vE "^ *[0-9]+: (aload|astore|dup|pop|nop)" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//' | head -${3:-90}; }
-          echo "@@@CODE flag"; javap -p -c -cp "$CP" $S | grep -nE "^  [a-z].*\(|receivedPositionThisTick" | grep -B1 receivedPosition
+          echo "@@@CODE flag"; javap -p -c -cp "$CP" $S | grep -nE "^  [a-z].*\(|receivedPositionThisTick" | grep -B1 receivedPosition || true
           code $S handleClientTickEnd; code $S tickPlayer 200; code $S handlePlayerPositionChange 420
           code net.minecraft.client.player.LocalPlayer sendPosition 200; code net.minecraft.client.player.LocalPlayer tick 160
