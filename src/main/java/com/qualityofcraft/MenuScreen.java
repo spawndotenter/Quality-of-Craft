@@ -421,43 +421,80 @@ public class MenuScreen extends Screen {
     }
 
     private void configTab(DrawContext ctx, int mx, int my) {
-        text(ctx, "Menu animation", 126, 15, 1f, pale());
+        text(ctx, "Opening animation", 126, 17, 1f, pale());
+        if (!Config.openAnimation.equals("instant")) time(ctx, Config.openMs, 12, mx, my);
+        animations(ctx, Config.openAnimation, 35, mx, my);
+        text(ctx, "Closing animation", 126, 71, 1f, pale());
+        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 66, mx, my);
+        animations(ctx, Config.closeAnimation, 89, mx, my);
+
+        text(ctx, "Blur the background", 126, 127, 1f, pale());
+        button(ctx, Config.blur ? "ON" : "OFF", 310, 122, 108, mx, my);
+        if (!Config.blur) return;
+        text(ctx, "Blur animation", 126, 155, 1f, pale());
+        if (Config.blurFade) time(ctx, Config.blurMs, 150, mx, my);
+        option(ctx, "Instant", optionX(0), 173, !Config.blurFade, mx, my);
+        option(ctx, "Fade in", optionX(1), 173, Config.blurFade, mx, my);
+    }
+
+    private static int optionX(int i) {
+        return 124 + i * 100;
+    }
+
+    private void animations(DrawContext ctx, String chosen, int y, int mx, int my) {
         for (int i = 0; i < MenuAnimation.NAMES.length; i++) {
-            option(ctx, MenuAnimation.LABELS[i], cellX(i), 28 + i / 2 * 24,
-                    MenuAnimation.NAMES[i].equals(Config.menuAnimation), mx, my);
+            option(ctx, MenuAnimation.LABELS[i], optionX(i), y, MenuAnimation.NAMES[i].equals(chosen), mx, my);
         }
-        text(ctx, "Blur the background", 126, 97, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 92, 108, mx, my);
-        text(ctx, "Blur animation", 126, 123, 1f, pale());
-        option(ctx, "Instant", cellX(0), 136, !Config.blurFade, mx, my);
-        option(ctx, "Fade in (.5s)", cellX(1), 136, Config.blurFade, mx, my);
+    }
+
+    /** How long an animation takes, in seconds. */
+    private void time(DrawContext ctx, int ms, int y, int mx, int my) {
+        button(ctx, "-", 310, y, 18, mx, my);
+        centered(ctx, ms / 1000.0 + "s", 364, y + 5, 66, WHITE);
+        button(ctx, "+", 400, y, 18, mx, my);
+    }
+
+    /** Which way a click changes the time shown at this height: -1, 0 or 1 steps. */
+    private static int timeStep(int mx, int my, int y) {
+        int direction = inside(mx, my, 310, y, 18, 18) ? -1 : inside(mx, my, 400, y, 18, 18) ? 1 : 0;
+        return direction * MenuAnimation.STEP_MS;
     }
 
     /** One of several choices, with a white border when it's the chosen one. */
     private void option(DrawContext ctx, String label, int x, int y, boolean selected, int mx, int my) {
-        box(ctx, x, y, CELL_W, 20, selected ? WHITE : pink());
+        box(ctx, x, y, 94, 20, selected ? WHITE : pink());
         int b = selected ? 2 : 1;
-        box(ctx, x + b, y + b, CELL_W - 2 * b, 20 - 2 * b,
-                Theme.color(inside(mx, my, x, y, CELL_W, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
-        centered(ctx, label, x + CELL_W / 2, y + 6, CELL_W - 10, WHITE);
+        box(ctx, x + b, y + b, 94 - 2 * b, 20 - 2 * b,
+                Theme.color(inside(mx, my, x, y, 94, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
+        centered(ctx, label, x + 47, y + 6, 84, WHITE);
     }
 
     private void configClick(int mx, int my) {
-        for (int i = 0; i < MenuAnimation.NAMES.length; i++) {
-            if (inside(mx, my, cellX(i), 28 + i / 2 * 24, CELL_W, 20)) {
-                Config.menuAnimation = MenuAnimation.NAMES[i];
-                Config.save();
-                animation.open(); // show what it looks like
-                return;
+        for (int i = 0; i < MenuAnimation.NAMES.length; i++) { // picking one shows what it looks like
+            if (inside(mx, my, optionX(i), 35, 94, 20)) {
+                Config.openAnimation = MenuAnimation.NAMES[i];
+                animation.open();
+            } else if (inside(mx, my, optionX(i), 89, 94, 20)) {
+                Config.closeAnimation = MenuAnimation.NAMES[i];
+                animation.previewClose();
             }
         }
-        if (inside(mx, my, 310, 92, 108, 18)) {
+        if (!Config.openAnimation.equals("instant")) {
+            Config.openMs = Config.clampTime(Config.openMs + timeStep(mx, my, 12));
+        }
+        if (!Config.closeAnimation.equals("instant")) {
+            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 66));
+        }
+        if (inside(mx, my, 310, 122, 108, 18)) {
             Config.blur = !Config.blur;
-        } else if (inside(mx, my, cellX(0), 136, CELL_W, 20)) {
-            Config.blurFade = false;
-        } else if (inside(mx, my, cellX(1), 136, CELL_W, 20)) {
-            Config.blurFade = true;
-            animation.openBlur();
+        } else if (Config.blur) {
+            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 150));
+            if (inside(mx, my, optionX(0), 173, 94, 20)) {
+                Config.blurFade = false;
+            } else if (inside(mx, my, optionX(1), 173, 94, 20)) {
+                Config.blurFade = true;
+                animation.openBlur();
+            }
         }
         Config.save();
     }
@@ -832,6 +869,7 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (animation.isClosing()) return true;
+        animation.endPreview();
         if (click.button() == 0) {
             layout();
             double sx = click.x(), sy = click.y();
@@ -894,6 +932,7 @@ public class MenuScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput key) {
         if (animation.isClosing()) return true;
+        animation.endPreview();
         if (listening) {
             bind(key);
             return true;

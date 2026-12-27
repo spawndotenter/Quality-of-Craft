@@ -24,7 +24,9 @@ public final class Config {
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
-    public static String menuAnimation = "instant"; // one of MenuAnimation.NAMES
+    public static String openAnimation = "instant"; // one of MenuAnimation.NAMES
+    public static String closeAnimation = "instant";
+    public static int openMs = 500, closeMs = 500, blurMs = 500; // how long each one takes
     public static boolean blur = true;      // the background, while the menu is open
     public static boolean blurFade = false; // or all at once
 
@@ -59,8 +61,12 @@ public final class Config {
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
             flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
-            String a = p.getProperty("menu.animation", "instant");
-            menuAnimation = java.util.Arrays.asList(MenuAnimation.NAMES).contains(a) ? a : "instant";
+            String both = p.getProperty("menu.animation", "instant"); // 1.1.1 had one setting for both ways
+            openAnimation = animation(p.getProperty("menu.open", both));
+            closeAnimation = animation(p.getProperty("menu.close", both));
+            openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));
+            closeMs = clampTime(Integer.parseInt(p.getProperty("menu.closeMs", "500")));
+            blurMs = clampTime(Integer.parseInt(p.getProperty("menu.blurMs", "500")));
             blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
             blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
@@ -94,7 +100,11 @@ public final class Config {
         p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
-        p.setProperty("menu.animation", menuAnimation);
+        p.setProperty("menu.open", openAnimation);
+        p.setProperty("menu.close", closeAnimation);
+        p.setProperty("menu.openMs", Integer.toString(openMs));
+        p.setProperty("menu.closeMs", Integer.toString(closeMs));
+        p.setProperty("menu.blurMs", Integer.toString(blurMs));
         p.setProperty("menu.blur", Boolean.toString(blur));
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
@@ -107,6 +117,14 @@ public final class Config {
         } catch (IOException e) {
             System.err.println("[Quality of Craft] Could not save settings: " + e);
         }
+    }
+
+    private static String animation(String name) {
+        return java.util.Arrays.asList(MenuAnimation.NAMES).contains(name) ? name : "instant";
+    }
+
+    public static int clampTime(int ms) {
+        return clamp(ms, MenuAnimation.MIN_MS, MenuAnimation.MAX_MS);
     }
 
     public static double clampMove(double value) {

@@ -384,42 +384,74 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(3);
         clickMenu(50, 75);
         game.takeScreenshot("config-tab");
-        clickMenu(196, 62); // second row, first column
-        check("picking an animation", game.computeOnClient(mc -> Config.menuAnimation).equals("zoom"),
-                game.computeOnClient(mc -> Config.menuAnimation));
+        clickMenu(371, 45); // open: Zoom
         on(() -> now += 5000);
         game.waitTicks(1);
-        clickMenu(364, 101);
+        for (int i = 0; i < 3; i++) clickMenu(409, 21);
+        clickMenu(271, 99); // close: Fade, which plays once
+        on(() -> now += 250);
+        game.waitTicks(2);
+        game.takeScreenshot("config-preview");
+        on(() -> now += 5000);
+        game.waitTicks(2);
+        for (int i = 0; i < 2; i++) clickMenu(319, 75);
+        check("picking animations and times", game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen
+                && Config.openAnimation.equals("zoom") && Config.openMs == 800
+                && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
+                game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
+        clickMenu(364, 131);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurrinessValue() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 101);
-        clickMenu(346, 146);
-        check("blur fade picked", game.computeOnClient(mc -> Config.blur && Config.blurFade), "");
+        clickMenu(364, 131);
+        clickMenu(271, 183);
+        for (int i = 0; i < 5; i++) clickMenu(409, 159);
+        check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
+                game.computeOnClient(mc -> Config.blurMs));
+        on(() -> now += 5000);
+        game.waitTicks(1);
+        game.takeScreenshot("config-all");
+        on(() -> {
+            Config.openAnimation = Config.closeAnimation = "zoom";
+            Config.openMs = Config.closeMs = Config.blurMs = 1;
+            Config.load();
+        });
+        check("settings are saved", game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation
+                + Config.closeMs + "/" + Config.blurMs).equals("zoom800fade300/1000"), "");
         input.pressKey(MENU);
         game.waitTicks(2);
-        on(() -> now += 1000); // let it finish zooming out
+        on(() -> now += 5000);
         game.waitTicks(3);
-        for (String kind : MenuAnimation.NAMES) {
-            on(() -> { Config.menuAnimation = kind; now = 10000; });
-            input.pressKey(MENU);
-            game.waitTicks(2);
-            long start = 10000;
-            if (!kind.equals("instant")) shot("open-" + kind, start + 120);
-            shot("done-" + kind, start + 800);
-            int blur = game.computeOnClient(mc -> mc.options.getMenuBackgroundBlurrinessValue());
-            input.pressKey(ESC);
-            game.waitTicks(2);
-            boolean out = kind.equals("fade") || kind.equals("zoom");
-            boolean still = game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen);
-            if (out) shot("close-" + kind, start + 800 + 350);
-            on(() -> now = start + 800 + 600);
-            game.waitTicks(3);
-            boolean closed = game.computeOnClient(mc -> mc.currentScreen == null);
-            check(kind + " opens and closes", blur == 5 && still == out && closed, blur + " " + still + " " + closed);
+        for (String in : MenuAnimation.NAMES) {
+            for (String out : MenuAnimation.NAMES) {
+                on(() -> {
+                    Config.openAnimation = in;
+                    Config.closeAnimation = out;
+                    Config.openMs = 1000;
+                    Config.closeMs = 2000;
+                    now = 10000;
+                });
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                if (out.equals("fade")) shot("open-" + in, 10200);
+                shot("done", 11100);
+                int blur = game.computeOnClient(mc -> mc.options.getMenuBackgroundBlurrinessValue());
+                input.pressKey(ESC);
+                game.waitTicks(2);
+                if (in.equals("fade")) shot("close-" + out, 12600);
+                on(() -> now = 13000); // 1.9 of 2 seconds
+                game.waitTicks(3);
+                boolean still = game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen);
+                on(() -> now = 13200);
+                game.waitTicks(3);
+                boolean closed = game.computeOnClient(mc -> mc.currentScreen == null);
+                check("opens with " + in + ", closes with " + out, blur == 5 && still != out.equals("instant") && closed,
+                        blur + " " + still + " " + closed);
+            }
         }
         on(() -> {
             MenuAnimation.clock = () -> System.nanoTime() / 1_000_000;
-            Config.menuAnimation = "instant";
+            Config.openAnimation = Config.closeAnimation = "instant";
+            Config.openMs = Config.closeMs = Config.blurMs = 500;
             Config.blurFade = false;
         });
         input.pressKey(MENU);
