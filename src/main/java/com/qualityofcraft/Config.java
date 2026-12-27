@@ -54,6 +54,15 @@ public final class Config {
         Properties p = new Properties();
         try (Reader in = Files.newBufferedReader(file())) {
             p.load(in);
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("[Quality of Craft] Could not read settings: " + e);
+            return;
+        }
+        read(p);
+    }
+
+    static void read(Properties p) {
+        try {
             noLimits = Boolean.parseBoolean(p.getProperty("noLimits", "false"));
             speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
             fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
@@ -108,12 +117,21 @@ public final class Config {
                 if (menuSize == 100) menuSize = DEFAULT_SIZE;
                 if (font.equals("default")) font = DEFAULT_FONT;
             }
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             System.err.println("[Quality of Craft] Could not read settings: " + e);
         }
     }
 
     public static void save() {
+        try (Writer out = Files.newBufferedWriter(file())) {
+            write().store(out, "Quality of Craft");
+        } catch (IOException e) {
+            System.err.println("[Quality of Craft] Could not save settings: " + e);
+        }
+    }
+
+    /** Every setting as it is now. */
+    static Properties write() {
         Properties p = new Properties();
         p.setProperty("noLimits", Boolean.toString(noLimits));
         p.setProperty("freecam.speed", Integer.toString(speed));
@@ -157,11 +175,7 @@ public final class Config {
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);
         p.setProperty("theme.defaults", "2");
-        try (Writer out = Files.newBufferedWriter(file())) {
-            p.store(out, "Quality of Craft");
-        } catch (IOException e) {
-            System.err.println("[Quality of Craft] Could not save settings: " + e);
-        }
+        return p;
     }
 
     private static Marks marks(String key) {

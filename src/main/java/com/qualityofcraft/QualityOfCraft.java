@@ -93,6 +93,7 @@ public class QualityOfCraft implements ClientModInitializer {
         jumpPowerKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.jump_power", -1, category));
         Config.load();
+        Profiles.find();
         XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
         HudElementRegistry.addLast(Identifier.of("quality_of_craft", "toast"),

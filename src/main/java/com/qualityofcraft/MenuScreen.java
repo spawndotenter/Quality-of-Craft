@@ -50,6 +50,8 @@ public class MenuScreen extends Screen {
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
             LONG_JUMP = 19, JUMP_POWER = 20;
 
+    static final int MODULE_COUNT = MODULES.length;
+
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
 
@@ -92,6 +94,14 @@ public class MenuScreen extends Screen {
     private Setting typing; // the number being typed in, or null
     private String typed = "";
     private boolean listening; // waiting for a new keybind
+    // The Profiles tab
+    private static final int PROFILE_Y = 42, PROFILE_ROW = 30;
+    private static float profileScroll;
+    private Profiles.Profile profile; // the one whose page is open, or null
+    private boolean naming, deleting, draggingProfiles;
+    private Profiles.Profile answered; // whose button last did something, what it says now, and since when
+    private String button = "", answer = "";
+    private long answeredAt;
     private float scale = 1, left, top;
 
     public MenuScreen(Screen parent) {
@@ -194,6 +204,10 @@ public class MenuScreen extends Screen {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             int offset = pickMax() == 0 ? 0 : Math.round(pickScroll / pickMax() * (BAR_H - size));
             box(ctx, W - 14, BAR_Y + offset, 3, size, pink());
+        } else if (tab == PROFILES && profile == null) {
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
+            int offset = profileMax() == 0 ? 0 : Math.round(profileScroll / profileMax() * (BAR_H - profileHandle()));
+            box(ctx, W - 14, BAR_Y + offset, 3, profileHandle(), pink());
         } else if (tab == 0 && !settingsOpen) { // scroll bar: dark track, pink handle
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             box(ctx, W - 14, BAR_Y + Math.round(scroll / maxScroll() * (BAR_H - handle())), 3, handle(), pink());
@@ -206,7 +220,8 @@ public class MenuScreen extends Screen {
         } else if (tab == CONFIG) {
             configTab(ctx, mx, my);
         } else if (tab == PROFILES) {
-            centered(ctx, "Nothing here yet", 271, H / 2 - 4, 250, muted());
+            if (profile != null) profilePage(ctx, mx, my);
+            else profilesTab(ctx, mx, my);
         } else if (settingsOpen && picking) {
             picker(ctx, mx, my);
         } else if (settingsOpen) {
@@ -452,6 +467,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean charTyped(CharInput input) {
+        if (naming) {
+            if (input.isValidChar() && typed.length() < Profiles.NAME_LENGTH) typed += input.asString();
+            return true;
+        }
         if (typing != null) {
             String c = input.asString();
             if (typed.length() < 7 && (c.length() == 1 && Character.isDigit(c.charAt(0))
@@ -506,6 +525,10 @@ public class MenuScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (tab == 0 && settingsOpen && picking) {
             pickScrollTo(pickScroll - vertical * 18);
+            return true;
+        }
+        if (tab == PROFILES && profile == null) {
+            profileScrollTo(profileScroll - vertical * 18);
             return true;
         }
         if (tab == 0 && !settingsOpen) {
@@ -620,6 +643,155 @@ public class MenuScreen extends Screen {
         Config.save();
     }
 
+    private static int profileMax() {
+        return Math.max(0, Profiles.all.size() * PROFILE_ROW - (H - 10 - PROFILE_Y));
+    }
+
+    private static int profileHandle() {
+        int view = H - 10 - PROFILE_Y;
+        return BAR_H * view / (view + profileMax());
+    }
+
+    private static void profileScrollTo(double value) {
+        profileScroll = (float) Math.max(0, Math.min(profileMax(), value));
+    }
+
+    private static void dragProfiles(double my) {
+        int room = BAR_H - profileHandle();
+        if (room > 0) profileScrollTo((my - BAR_Y - profileHandle() / 2.0) / room * profileMax());
+    }
+
+    private static int profileY(int i) {
+        return PROFILE_Y + i * PROFILE_ROW - Math.round(profileScroll);
+    }
+
+    private void profilesTab(DrawContext ctx, int mx, int my) {
+        textFit(ctx, "PROFILES", 126, 20, 1.25f, 100, ink());
+        textFit(ctx, Profiles.all.size() + " of " + Profiles.MAX, 214, 21, 1f, 60, muted());
+        if (Profiles.all.size() < Profiles.MAX) button(ctx, "+ New profile", 310, 16, 108, mx, my);
+        if (Profiles.all.isEmpty()) {
+            centered(ctx, "No profiles yet", 271, 112, 290, ink());
+            centered(ctx, "A new one keeps your modules as they are now", 271, 128, 290, muted());
+        }
+        clip(ctx, PROFILE_Y, H - 10);
+        int hoverY = my >= PROFILE_Y && my < H - 10 ? my : -1000;
+        for (int i = 0; i < Profiles.all.size(); i++) {
+            int y = profileY(i);
+            if (y + PROFILE_ROW <= PROFILE_Y || y >= H - 10) continue;
+            Profiles.Profile row = Profiles.all.get(i);
+            box(ctx, 124, y, 294, 26, (inside(mx, hoverY, 124, y, 294, 26) ? Shade.ROW_HOVER : Shade.ROW).get());
+            textFit(ctx, row.name, 131, y + 4, 1f, 154, ink());
+            textFit(ctx, row.summary(), 131, y + 16, 0.7f, 154, muted());
+            button(ctx, label(row, "Save"), 290, y + 4, 48, mx, hoverY);
+            button(ctx, label(row, "Load"), 342, y + 4, 48, mx, hoverY);
+            box(ctx, 395, y + 4, 17, 17, inside(mx, hoverY, 395, y + 4, 17, 17) ? pink() : Shade.GROOVE.get());
+            icon(ctx, GEAR, 399, y + 8, ink());
+        }
+        ctx.disableScissor();
+    }
+
+    /** One profile's name and what it keeps. */
+    private void profilePage(DrawContext ctx, int mx, int my) {
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, "PROFILE SETTINGS", 150, 20, 1.25f, 268, ink());
+        text(ctx, "Name", 126, 49, 1f, ink());
+        box(ctx, 190, 44, 228, 18, naming ? chosen() : pink());
+        box(ctx, 191, 45, 226, 16, Shade.FIELD.get());
+        if (naming && typed.isEmpty()) textFit(ctx, "Type a name", 196, 49, 1f, 216, muted());
+        else textFit(ctx, naming ? typed + "_" : profile.name, 196, 49, 1f, 216, ink());
+
+        text(ctx, "What this profile keeps", 126, 74, 1f, pale());
+        for (Profiles.Part part : Profiles.Part.values()) {
+            int y = partY(part);
+            textFit(ctx, part == Profiles.Part.MODULES ? "Modules and their settings" : part.label, 126, y + 5, 1f, 178, ink());
+            button(ctx, profile.parts.contains(part) ? "ON" : "OFF", 310, y, 108, mx, my);
+        }
+        button(ctx, label(profile, "Save"), optionX(0), 192, 94, mx, my);
+        button(ctx, label(profile, "Load"), optionX(1), 192, 94, mx, my);
+        button(ctx, deleting ? "Sure?" : "Delete", optionX(2), 192, 94, mx, my);
+        textFit(ctx, "Save updates the profile to how things are now.", 126, 220, 1f, 290, muted());
+    }
+
+    private static int partY(Profiles.Part part) {
+        return 90 + part.ordinal() * 23;
+    }
+
+    /** Says for a moment that a button worked. */
+    private String label(Profiles.Profile of, String name) {
+        boolean recent = of == answered && name.equals(button) && System.nanoTime() - answeredAt < 1_500_000_000L;
+        return recent ? answer : name;
+    }
+
+    private void useProfile(Profiles.Profile of, String name) {
+        if (name.equals("Save")) {
+            answer = Profiles.save(of) ? "Saved" : "Failed";
+        } else {
+            Profiles.load(of);
+            answer = "Loaded";
+        }
+        answered = of;
+        button = name;
+        answeredAt = System.nanoTime();
+    }
+
+    private void openProfile(Profiles.Profile of) {
+        profile = of;
+        naming = deleting = false;
+    }
+
+    private void profilesClick(int mx, int my) {
+        if (inside(mx, my, 310, 16, 108, 18)) {
+            Profiles.Profile made = Profiles.create();
+            if (made == null) return;
+            profileScrollTo(profileMax());
+            openProfile(made);
+            naming = true; // ready to be named
+            typed = "";
+        } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
+            draggingProfiles = true;
+            dragProfiles(my);
+        } else if (my >= PROFILE_Y && my < H - 10) {
+            for (int i = 0; i < Profiles.all.size(); i++) {
+                int y = profileY(i);
+                if (!inside(mx, my, 124, y, 294, 26)) continue;
+                Profiles.Profile row = Profiles.all.get(i);
+                if (inside(mx, my, 290, y + 4, 48, 18)) useProfile(row, "Save");
+                else if (inside(mx, my, 342, y + 4, 48, 18)) useProfile(row, "Load");
+                else openProfile(row);
+                return;
+            }
+        }
+    }
+
+    private void profileClick(int mx, int my) {
+        boolean sure = deleting;
+        deleting = false;
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            openProfile(null);
+        } else if (inside(mx, my, 190, 44, 228, 18)) {
+            naming = true;
+            typed = profile.name;
+        } else if (inside(mx, my, optionX(0), 192, 94, 18)) {
+            useProfile(profile, "Save");
+        } else if (inside(mx, my, optionX(1), 192, 94, 18)) {
+            useProfile(profile, "Load");
+        } else if (inside(mx, my, optionX(2), 192, 94, 18)) {
+            if (sure) {
+                Profiles.delete(profile);
+                openProfile(null);
+                profileScrollTo(profileScroll);
+            } else {
+                deleting = true;
+            }
+        } else {
+            for (Profiles.Part part : Profiles.Part.values()) {
+                if (inside(mx, my, 310, partY(part), 108, 18)) {
+                    Profiles.setPart(profile, part, !profile.parts.contains(part));
+                }
+            }
+        }
+    }
+
     private void themeTab(DrawContext ctx, int mx, int my) {
         text(ctx, "Font", 126, 15, 1f, pale());
         for (int i = 0; i < Theme.FONTS.length; i++) {
@@ -721,6 +893,11 @@ public class MenuScreen extends Screen {
             dragPick((click.y() - top) / scale);
             return true;
         }
+        if (draggingProfiles) {
+            layout();
+            dragProfiles((click.y() - top) / scale);
+            return true;
+        }
         if (draggingScroll) {
             layout();
             dragScroll((click.y() - top) / scale);
@@ -745,6 +922,10 @@ public class MenuScreen extends Screen {
             draggingPick = false;
             return true;
         }
+        if (draggingProfiles) {
+            draggingProfiles = false;
+            return true;
+        }
         if (draggingScroll) {
             draggingScroll = false;
             return true;
@@ -757,7 +938,7 @@ public class MenuScreen extends Screen {
         return super.mouseReleased(click);
     }
 
-    private static boolean isOn(int module) {
+    static boolean isOn(int module) {
         switch (module) {
             case FREECAM: return Freecam.active || Freecam.waiting;
             case SPEED: return Speed.active;
@@ -783,7 +964,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static void toggle(int module) {
+    static void toggle(int module) {
         switch (module) {
             case FREECAM: Freecam.toggle(); break;
             case SPEED: Speed.toggle(); break;
@@ -809,7 +990,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static KeyBinding moduleKey(int module) {
+    static KeyBinding moduleKey(int module) {
         switch (module) {
             case FREECAM: return QualityOfCraft.freecamKey;
             case SPEED: return QualityOfCraft.speedKey;
@@ -994,8 +1175,12 @@ public class MenuScreen extends Screen {
         Config.save();
     }
 
-    /** Uses the number being typed, if there is one. */
+    /** Uses the number or name being typed, if there is one. */
     private void finishTyping() {
+        if (naming) {
+            naming = false;
+            Profiles.rename(profile, typed);
+        }
         Setting setting = typing;
         typing = null;
         if (setting == null) return;
@@ -1101,6 +1286,8 @@ public class MenuScreen extends Screen {
                 } else if (settingsOpen) {
                     settingsOpen = false;
                     listening = false;
+                } else if (tab == PROFILES && profile != null) {
+                    openProfile(null);
                 } else {
                     close();
                 }
@@ -1112,6 +1299,7 @@ public class MenuScreen extends Screen {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
                     openPicker(false);
+                    openProfile(null);
                     settingsOpen = false;
                     listening = false;
                     return true;
@@ -1119,6 +1307,11 @@ public class MenuScreen extends Screen {
             }
             if (tab == CONFIG) {
                 configClick(mx, my);
+                return true;
+            }
+            if (tab == PROFILES) {
+                if (profile != null) profileClick(mx, my);
+                else profilesClick(mx, my);
                 return true;
             }
             if (tab == THEME) {
@@ -1157,6 +1350,16 @@ public class MenuScreen extends Screen {
         animation.endPreview();
         if (listening) {
             bind(key);
+            return true;
+        }
+        if (naming) {
+            if (key.key() == 257 || key.key() == 335) finishTyping(); // either Enter key
+            if (key.key() == 256) naming = false; // Esc
+            if (key.key() == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
+            return true;
+        }
+        if (tab == PROFILES && profile != null && key.key() == 256) { // Esc goes back to the list
+            openProfile(null);
             return true;
         }
         if (typing != null) {

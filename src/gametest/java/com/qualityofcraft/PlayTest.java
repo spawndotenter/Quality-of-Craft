@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -163,6 +164,7 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("profiles", this::profiles);
             section("looks", this::looks);
             section("fog", () -> { // under water, where fog is thickest
                 arena();
@@ -547,6 +549,109 @@ public class PlayTest implements FabricClientGameTest {
             input.pressKey(ESC);
             game.waitTicks(1);
         }
+    }
+
+    private String setup() {
+        return game.computeOnClient(mc -> Speed.active + " " + Reach.active + " " + XRay.active + " " + Config.moveSpeed + " " + Esp.marks.save()
+                + " | " + Config.themeHue + " " + Config.font + " | " + Config.openAnimation + " " + Config.noLimits
+                + " | " + QualityOfCraft.speedKey.getBoundKeyTranslationKey());
+    }
+
+    private void profiles() {
+        on(() -> { while (!Profiles.all.isEmpty()) Profiles.delete(Profiles.all.get(0)); });
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 225);
+        game.takeScreenshot("profiles-empty");
+        Runnable first = () -> {
+            Speed.active = true;
+            Reach.active = false;
+            if (XRay.active) XRay.toggle();
+            Config.moveSpeed = 9;
+            Esp.marks.load("minecraft:cow=55FF55+");
+            Config.themeHue = 215;
+            Config.font = "code";
+            Config.openAnimation = "zoom";
+            QualityOfCraft.speedKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.j"));
+        };
+        Runnable second = () -> {
+            Speed.active = false;
+            Reach.active = true;
+            if (!XRay.active) XRay.toggle();
+            Config.moveSpeed = 3;
+            Esp.marks.load("minecraft:player=FF5555");
+            Config.themeHue = Theme.PINK_HUE;
+            Config.font = Config.DEFAULT_FONT;
+            Config.openAnimation = "instant";
+            QualityOfCraft.speedKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.g"));
+        };
+        String a = "true false false 9.0 minecraft:cow=55FF55+", b = "false true true 3.0 minecraft:player=FF5555";
+        String pink = " | 313 rounded | instant false | key.keyboard.g", blue = " | 215 code | zoom false | key.keyboard.j";
+        on(first);
+        clickMenu(364, 25); // new
+        input.typeChars("PvP");
+        input.pressKey(GLFW.GLFW_KEY_ENTER);
+        game.waitTicks(1);
+        on(second);
+        game.waitTicks(1);
+        game.takeScreenshot("profile-page");
+        input.pressKey(ESC);
+        game.waitTicks(1);
+        clickMenu(366, 55); // load
+        game.takeScreenshot("profiles-one");
+        check("a profile keeps only the modules by default", setup().equals(a + pink), setup());
+        check("and its name", game.computeOnClient(mc -> Profiles.all.get(0).name).equals("PvP"), "");
+
+        on(first);
+        clickMenu(200, 55); // open it
+        for (int y : new int[] {122, 145, 168}) clickMenu(364, y);
+        on(second);
+        clickMenu(271, 201); // load
+        check("theme, config and keybinds too", setup().equals(a + blue), setup());
+        game.takeScreenshot("profile-all");
+        on(second);
+        clickMenu(171, 201); // save
+        on(first);
+        clickMenu(271, 201);
+        check("saving updates it", setup().equals(b + pink), setup());
+        clickMenu(364, 122); // theme off
+        on(first);
+        clickMenu(271, 201);
+        check("parts you leave out stay as they are", setup().equals(b + " | 215 code | instant false | key.keyboard.g"), setup());
+        on(second);
+        game.waitTicks(1);
+
+        clickMenu(133, 25);
+        for (int i = 0; i < 25; i++) {
+            clickMenu(364, 25);
+            input.pressKey(ESC);
+            input.pressKey(ESC);
+            if (game.computeOnClient(mc -> !(mc.currentScreen instanceof MenuScreen))) { // no room, so Esc closed the menu
+                input.pressKey(MENU);
+                game.waitTicks(1);
+                break;
+            }
+        }
+        check("up to 20", game.computeOnClient(mc -> Profiles.all.size()) == 20, game.computeOnClient(mc -> Profiles.all.size()));
+        input.scroll(20);
+        game.waitTicks(1);
+        game.takeScreenshot("profiles-full");
+        String names = game.computeOnClient(mc -> { Profiles.find(); return Profiles.all.get(0).name + Profiles.all.get(0).parts + Profiles.all.get(19).name; });
+        check("they're still there after a restart", names.equals("PvP[MODULES, CONFIG, KEYBINDS]Profile 19"), names);
+        clickMenu(200, 55);
+        clickMenu(371, 201);
+        int asked = game.computeOnClient(mc -> Profiles.all.size());
+        clickMenu(371, 201);
+        check("deleting asks first", asked == 20 && game.computeOnClient(mc -> Profiles.all.size()) == 19
+                && game.computeOnClient(mc -> Profiles.all.get(0).name).equals("Profile 1"), asked);
+        on(() -> {
+            while (!Profiles.all.isEmpty()) Profiles.delete(Profiles.all.get(0));
+            Config.moveSpeed = 6.5;
+            Config.save();
+        });
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
     }
 
     private void limits() {
