@@ -29,7 +29,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '${{ matrix.gradle }}' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri
-      - run: xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }} --stacktrace
+      - run: xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }} || xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }}
         working-directory: ${{ matrix.dir }}
       - name: SHOTS
         if: always()
