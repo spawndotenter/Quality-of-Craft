@@ -193,17 +193,22 @@ public class PlayTest implements FabricClientGameTest {
                 check("done", true, "");
             });
             section("highlights", this::highlights);
-            section("kill aura menu", () -> {
+            section("kill aura and totem menu", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
-                input.scroll(-20);
+                input.scroll(20);
+                input.scroll(-12); // Kill Aura and Auto Totem share the second row now
                 game.waitTicks(1);
                 game.takeScreenshot("menu-end");
-                clickMenu(403, 32); // the last row is at the top when scrolled all the way
+                clickMenu(403, 68);
                 game.takeScreenshot("settings-aura");
                 clickMenu(340, 149);
                 game.takeScreenshot("aura-list");
                 input.pressKey(ESC);
+                input.pressKey(ESC);
+                game.waitTicks(1);
+                clickMenu(253, 68);
+                game.takeScreenshot("settings-totem");
                 input.pressKey(ESC);
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -676,6 +681,13 @@ public class PlayTest implements FabricClientGameTest {
         return gone;
     }
 
+    private void totemStart() {
+        run("tp @a 0.5 100 0.5");
+        arena();
+        run("effect clear @a", "item replace entity @a weapon.offhand with torch 5", "item replace entity @a weapon.mainhand with iron_sword",
+                "item replace entity @a inventory.4 with totem_of_undying", "item replace entity @a inventory.9 with totem_of_undying");
+    }
+
     private String hands() {
         return serverMe(p -> p.getMainHandStack().getItem() + " " + p.getOffHandStack().getItem()).replace("minecraft:", "");
     }
@@ -778,26 +790,37 @@ public class PlayTest implements FabricClientGameTest {
             check("Hitboxes at 10x", !small && big, small + " " + big);
         });
         section("auto totem", () -> {
-            arena();
-            run("give @a totem_of_undying", "give @a totem_of_undying", "item replace entity @a weapon.offhand with torch 5",
-                    "item replace entity @a weapon.mainhand with iron_sword");
-            run("item replace entity @a inventory.4 with totem_of_undying", "item replace entity @a inventory.9 with totem_of_undying");
+            totemStart();
             on(() -> AutoTotem.active = true);
-            game.waitTicks(5);
+            game.waitTicks(10);
             String calm = hands();
-            if (dedicated) { // it can only see the hit coming
-                run("damage @a[limit=1] 17");
-                game.waitTicks(15);
-                check("Auto Totem goes in hand in danger", hands().equals("totem_of_undying torch"), hands());
-            }
+            run("damage @a[limit=1] 12");
+            game.waitTicks(15);
+            String low = hands();
             run("damage @a[limit=1] 100");
             game.waitTicks(25); // hurt again once the first hit's protection wears off
             run("damage @a[limit=1] 100");
             game.waitTicks(5);
+            check("Smart waits until you're low", calm.equals("iron_sword torch") && low.equals("iron_sword totem_of_undying"),
+                    calm + " / " + low);
             check("Auto Totem saves you twice", serverMe(p -> p.isAlive()), health());
-            run("effect give @a instant_health 1 20 true");
-            game.waitTicks(20 + (dedicated ? 100 : 0));
-            check("and your items are back", calm.equals("iron_sword torch") && hands().equals(calm), calm + " / " + hands());
+
+            totemStart();
+            run("summon tnt 2.5 100 0.5 {fuse:200}");
+            game.waitTicks(10);
+            String tnt = hands();
+            totemStart();
+            run("tp @a 0.5 150 0.5");
+            for (int i = 0; i < 100 && me(p -> p.fallDistance) < 20; i++) game.waitTick();
+            game.waitTicks(4);
+            String falling = hands();
+            on(() -> Config.totemStrict = true);
+            totemStart();
+            game.waitTicks(10);
+            String strict = hands();
+            on(() -> { Config.totemStrict = false; AutoTotem.active = false; });
+            check("TNT, falling and Strict", (tnt + falling + strict).equals("iron_sword totem_of_undying".repeat(3)),
+                    tnt + " / " + falling + " / " + strict);
             run("effect clear @a", "clear @a");
         });
         section("kill aura", () -> {

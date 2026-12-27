@@ -873,8 +873,17 @@ public class MenuScreen extends Screen {
                     "the entities you pick, as if they", "were bigger.");
             pickRow(ctx, "Entity whitelist", HITBOX_PICKS, 116, mx, my);
         } else if (module == AUTO_TOTEM) {
-            description(ctx, "Puts a totem in your hand right before you",
-                    "die, then your item back. On servers it", "goes in when the next hit could kill you.");
+            if (Config.totemStrict) {
+                description(ctx, "Always holds a totem in your offhand.", "", "");
+            } else {
+                description(ctx, "Holds a totem in your offhand when your",
+                        "health is this low, or could be after", "one of the dangers picked below.");
+                option(ctx, "Elytra", optionX(0), 164, Config.totemElytra, mx, my);
+                option(ctx, "Fall", optionX(1), 164, Config.totemFall, mx, my);
+                option(ctx, "Explosion", optionX(2), 164, Config.totemExplosion, mx, my);
+            }
+            textFit(ctx, "Mode", 126, 97, 1f, 150, ink());
+            button(ctx, Config.totemStrict ? "Strict" : "Smart", 290, 92, 108, mx, my);
         } else if (module == KILL_AURA) {
             description(ctx, "Attacks everything on your lists that's in",
                     "range, all around you, each time your", "weapon is charged. Skips your own pets.");
@@ -910,7 +919,7 @@ public class MenuScreen extends Screen {
         }
 
         Setting[] numbers = numbers(module);
-        for (int i = 0; i < numbers.length; i++) stepper(ctx, numbers[i], 92 + i * 24, mx, my);
+        for (int i = 0; i < numbers.length; i++) stepper(ctx, numbers[i], numbersY() + i * 24, mx, my);
 
         int ky = keyY();
         text(ctx, "Keybind", 126, ky + 5, 1f, ink());
@@ -942,7 +951,8 @@ public class MenuScreen extends Screen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
-            case AUTO_TOTEM: return new Setting[] {Setting.TOTEM_HEARTS};
+            case AUTO_TOTEM: return Config.totemStrict ? new Setting[] {Setting.TOTEM_DELAY}
+                    : new Setting[] {Setting.TOTEM_DELAY, Setting.TOTEM_HEALTH};
             default: return new Setting[0];
         }
     }
@@ -990,7 +1000,7 @@ public class MenuScreen extends Screen {
         Setting[] numbers = numbers(module);
         for (int i = 0; i < numbers.length; i++) {
             Setting setting = numbers[i];
-            int y = 92 + i * 24;
+            int y = numbersY() + i * 24;
             if (inside(mx, my, 290, y, 18, 18)) {
                 change(setting, setting.get() - setting.step);
                 return;
@@ -1005,6 +1015,14 @@ public class MenuScreen extends Screen {
         }
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
+        } else if (module == AUTO_TOTEM && inside(mx, my, 290, 92, 108, 18)) {
+            Config.totemStrict = !Config.totemStrict;
+            Config.save();
+        } else if (module == AUTO_TOTEM && !Config.totemStrict && my >= 164 && my < 184) {
+            if (inside(mx, my, optionX(0), 164, 94, 20)) Config.totemElytra = !Config.totemElytra;
+            if (inside(mx, my, optionX(1), 164, 94, 20)) Config.totemFall = !Config.totemFall;
+            if (inside(mx, my, optionX(2), 164, 94, 20)) Config.totemExplosion = !Config.totemExplosion;
+            Config.save();
         } else if (module == XRAY && inside(mx, my, 290, 116, 108, 18)) {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
@@ -1030,8 +1048,14 @@ public class MenuScreen extends Screen {
         }
     }
 
-    /** These have an extra row, so their keybind sits lower. */
+    /** Auto Totem's mode comes before its numbers. */
+    private int numbersY() {
+        return module == AUTO_TOTEM ? 116 : 92;
+    }
+
+    /** Some have extra rows, so their keybind sits lower. */
     private int keyY() {
+        if (module == AUTO_TOTEM && !Config.totemStrict) return 194;
         return module == FLY || module == KILL_AURA ? 170 : 145;
     }
 

@@ -1,4 +1,4 @@
-# Quality of Craft 1.4.1 Pre-Release (Fabric, Minecraft 1.21.11)
+# Quality of Craft 1.4.2 Pre-Release (Fabric, Minecraft 1.21.11)
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.

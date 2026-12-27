@@ -22,7 +22,10 @@ public final class Config {
     public static double entityReach = 1;      // extra blocks
     public static double blockReach = 2;
     public static double hitboxScale = 1.25;
-    public static double totemHearts = 2; // Auto Totem on servers
+    public static boolean totemStrict;      // Auto Totem: always hold one, or only when it could matter
+    public static int totemDelay = 0;       // ticks
+    public static int totemHealth = 10;     // half hearts
+    public static boolean totemElytra = true, totemFall = true, totemExplosion = true;
     public static int auraTargets = 1; // attacked at once
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
@@ -62,7 +65,12 @@ public final class Config {
             entityReach = Double.parseDouble(p.getProperty("reach.entity", "1"));
             blockReach = Double.parseDouble(p.getProperty("reach.block", "2"));
             hitboxScale = Double.parseDouble(p.getProperty("hitboxes.scale", "1.25"));
-            totemHearts = Double.parseDouble(p.getProperty("autoTotem.hearts", "2"));
+            totemStrict = Boolean.parseBoolean(p.getProperty("autoTotem.strict", "false"));
+            totemDelay = Integer.parseInt(p.getProperty("autoTotem.delay", "0"));
+            totemHealth = Integer.parseInt(p.getProperty("autoTotem.health", "10"));
+            totemElytra = Boolean.parseBoolean(p.getProperty("autoTotem.elytra", "true"));
+            totemFall = Boolean.parseBoolean(p.getProperty("autoTotem.fall", "true"));
+            totemExplosion = Boolean.parseBoolean(p.getProperty("autoTotem.explosion", "true"));
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
@@ -117,7 +125,12 @@ public final class Config {
         p.setProperty("reach.block", Double.toString(blockReach));
         p.setProperty("hitboxes.scale", Double.toString(hitboxScale));
         p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
-        p.setProperty("autoTotem.hearts", Double.toString(totemHearts));
+        p.setProperty("autoTotem.strict", Boolean.toString(totemStrict));
+        p.setProperty("autoTotem.delay", Integer.toString(totemDelay));
+        p.setProperty("autoTotem.health", Integer.toString(totemHealth));
+        p.setProperty("autoTotem.elytra", Boolean.toString(totemElytra));
+        p.setProperty("autoTotem.fall", Boolean.toString(totemFall));
+        p.setProperty("autoTotem.explosion", Boolean.toString(totemExplosion));
         p.setProperty("killAura.targets", Integer.toString(auraTargets));
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));

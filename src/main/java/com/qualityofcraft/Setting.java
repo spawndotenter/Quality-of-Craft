@@ -17,7 +17,8 @@ enum Setting {
     BLOCK_REACH("Block reach", 0, 10, 0.5, false, "+", "", () -> Config.blockReach, v -> Config.blockReach = v),
     HITBOX_SCALE("Size", 1, 10, 0.25, false, "", "x", () -> Config.hitboxScale, v -> Config.hitboxScale = v),
     AURA_TARGETS("Targets", 1, 5, 1, true, "", "", () -> Config.auraTargets, v -> Config.auraTargets = (int) v),
-    TOTEM_HEARTS("Hearts left (servers)", 0.5, 10, 0.5, false, "", "", () -> Config.totemHearts, v -> Config.totemHearts = v);
+    TOTEM_DELAY("Delay (ticks)", 0, 20, 1, true, "", "", () -> Config.totemDelay, v -> Config.totemDelay = (int) v),
+    TOTEM_HEALTH("Health", 0, 36, 1, true, "", "", () -> Config.totemHealth, v -> Config.totemHealth = (int) v);
 
     // "No limits" stops here: beyond it the game freezes while it searches all those blocks
     private static final double NO_LIMIT = 1000;
