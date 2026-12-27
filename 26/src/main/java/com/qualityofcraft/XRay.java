@@ -12,11 +12,10 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FlowingFluid;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 
 /** Hides ordinary blocks, or makes them see-through, so ores show. Only changes what you see. */
@@ -52,11 +51,9 @@ public final class XRay {
 
     /** Still and flowing water count as the same, and so does lava. */
     public static boolean sameFluid(FluidState a, FluidState b) {
-        return source(a.getType()) == source(b.getType());
-    }
-
-    private static Fluid source(Fluid fluid) {
-        return fluid instanceof FlowingFluid flowing ? flowing.getSource() : fluid;
+        if (a.is(FluidTags.WATER)) return b.is(FluidTags.WATER);
+        if (a.is(FluidTags.LAVA)) return b.is(FluidTags.LAVA);
+        return a.getType() == b.getType();
     }
 
     static boolean shows(Block block) {
