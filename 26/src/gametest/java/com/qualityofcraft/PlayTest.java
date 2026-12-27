@@ -92,10 +92,25 @@ public class PlayTest implements FabricClientGameTest {
         return serverMe(LivingEntity::getHealth);
     }
 
+    private boolean trace;
+
+    private void trace(String when) {
+        if (!trace) return;
+        System.out.println("@@QOC TRACE " + when + serverMe(p -> " y=" + p.getY() + " hp=" + p.getHealth() + " fire=" + p.getRemainingFireTicks()
+                + " lava=" + p.isInLava() + " ground=" + p.onGround() + " by=" + p.getLastDamageSource()) + " client y=" + me(p -> p.getY()));
+    }
+
     private float drop(int height) {
+        trace("start");
         run("tp @a 0.5 " + (100 + height) + " 0.5");
-        for (int i = 0; i < 200 && serverMe(p -> p.getY()) > 100.95; i++) game.waitTick();
-        game.waitTicks(10);
+        for (int i = 0; i < 200 && serverMe(p -> p.getY()) > 100.95; i++) {
+            game.waitTick();
+            trace("falling");
+        }
+        for (int i = 0; i < 10; i++) {
+            game.waitTick();
+            trace("landed");
+        }
         return health();
     }
 
@@ -232,7 +247,9 @@ public class PlayTest implements FabricClientGameTest {
                 run("fill -4 98 -4 4 98 4 stone", "tp @a 0.5 120 0.5");
                 on(() -> Jesus.active = true);
                 run("fill -4 99 -4 4 99 4 " + fluid);
+                trace = dedicated && fluid.equals("lava");
                 float hp = drop(25);
+                trace = false;
                 double y = me(p -> p.getY());
                 check("stands on " + fluid, y > 99.8 && y < 100, y);
                 check("lands on " + fluid + " unhurt", hp >= 20, hp);
@@ -350,8 +367,8 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private void aim(int x, int y, int z) {
-        input.lookAt(new BlockPos(x, y, z));
-        game.waitTicks(2);
+        double dx = x + 0.5 - me(p -> p.getX()), dy = y + 0.5 - me(p -> p.getEyeY()), dz = z + 0.5 - me(p -> p.getZ());
+        look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 
     private int mineTime() {
