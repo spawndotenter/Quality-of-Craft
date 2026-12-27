@@ -1,0 +1,40 @@
+name: probe
+on:
+  push:
+    branches: [multi-version]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.2.1' }
+      - run: gradle migrateMappings --mappings "net.minecraft:mappings:1.21.11"
+      - name: OUTPUT
+        run: cd remappedSrc && for f in $(find . -name '*.java' | sort); do echo "@@@FILE $f"; cat $f; done
+  signatures:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.9.4' }
+      - run: cd 26 && gradle printClasspath -Pmc=${{ matrix.mc }}
+      - name: OUTPUT
+        run: |
+          cd 26
+          C=net.minecraft.client; W=net.minecraft.world
+          for c in $C.Minecraft $C.gui.screens.Screen $C.gui.components.AbstractWidget $C.gui.components.events.GuiEventListener $C.gui.GuiGraphicsExtractor $C.gui.Font $C.KeyMapping '$C.KeyMapping$Category' $C.input.KeyEvent $C.input.MouseButtonEvent com.mojang.blaze3d.platform.InputConstants $C.player.LocalPlayer $C.player.ClientInput $W.entity.player.Player $W.entity.player.Abilities $W.entity.LivingEntity $W.entity.Entity net.minecraft.server.level.ServerPlayer $C.Options $C.CameraType $C.Camera $C.multiplayer.MultiPlayerGameMode $W.level.GameType $W.phys.shapes.EntityCollisionContext '$W.level.block.state.BlockBehaviour$BlockStateBase' $W.level.material.FluidState $W.phys.shapes.Shapes net.minecraft.network.protocol.game.ServerboundMovePlayerPacket 'net.minecraft.network.protocol.game.ServerboundMovePlayerPacket$Pos' 'net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket$Action' net.minecraft.network.protocol.game.ServerboundPlayerActionPacket $C.multiplayer.ClientCommonPacketListenerImpl net.minecraft.network.chat.MutableComponent 'net.minecraft.network.chat.FontDescription$Resource' $C.renderer.RenderPipelines net.minecraft.gizmos.Gizmos net.minecraft.gizmos.GizmoStyle net.minecraft.client.server.IntegratedServer $C.gui.screens.TitleScreen $C.gui.screens.PauseScreen $W.phys.EntityHitResult $W.phys.BlockHitResult $W.entity.TamableAnimal; do
+            c=$(echo "$c" | sed "s/^\$C/$C/; s/^\$W/$W/; s/^\$C\./$C./")
+            echo "@@@CLASS $c"; javap -p -cp "$(cat cp.txt)" "$c" 2>&1 | grep -vE 'lambda\$|access\$' || true
+          done
+          echo "@@@CODE attack"; javap -p -c -cp "$(cat cp.txt)" $W.entity.player.Player | awk '/ void attack\(/{p=1} p{print} p&&/^$/{exit}' | grep -E "invoke|ldc|if|getfield|putfield" | sed -E 's/^ *//' | head -150

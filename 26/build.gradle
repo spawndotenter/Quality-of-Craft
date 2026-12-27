@@ -1,0 +1,25 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'
+}
+
+def target = new Properties()
+file("versions/${mc}.properties").withInputStream { target.load(it) }
+
+version = '1.0.0'
+group = 'com.qualityofcraft'
+base { archivesName = "quality-of-craft-mc${mc}" }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${target.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+}
+
+tasks.register('printClasspath') {
+    def cp = sourceSets.main.compileClasspath
+    doLast { new File(projectDir, 'cp.txt').text = cp.asPath }
+}
