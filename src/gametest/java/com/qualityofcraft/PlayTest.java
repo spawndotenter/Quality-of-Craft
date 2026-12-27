@@ -797,8 +797,13 @@ public class PlayTest implements FabricClientGameTest {
             run("damage @a[limit=1] 12");
             game.waitTicks(15);
             String low = hands();
-            run("damage @a[limit=1] 100");
-            game.waitTicks(25); // hurt again once the first hit's protection wears off
+            server.runCommand("damage @a[limit=1] 100");
+            for (int i = 0; i < 29; i++) { // hurt again once the first hit's protection wears off
+                System.out.println("@@QOC TRACE " + i + " client " + me(p -> p.getHealth() + "+" + p.getAbsorptionAmount() + " " + p.getOffHandStack()
+                        + " " + p.getInventory().getStack(13) + " " + p.getInventory().getStack(18)) + " server " + serverMe(p -> p.getHealth() + "+" + p.getAbsorptionAmount()
+                        + " " + p.getOffHandStack() + " " + p.getInventory().getStack(13) + " " + p.getInventory().getStack(18)));
+                game.waitTick();
+            }
             run("damage @a[limit=1] 100");
             game.waitTicks(5);
             check("Smart waits until you're low", calm.equals("iron_sword torch") && low.equals("iron_sword totem_of_undying"),
