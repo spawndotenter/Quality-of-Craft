@@ -1,0 +1,90 @@
+package com.qualityofcraft;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** Module settings, saved in config/quality_of_craft.properties. Keybinds are saved by Minecraft. */
+public final class Config {
+    public static int speed = 10;
+    public static int fastSpeed = 30;
+    public static double moveSpeed = 6.5; // Speed module, blocks per second
+    public static int flySpeed = 1; // times creative flying speed
+    public static int critChance = 100; // percent
+    public static int mineSpeed = 5;     // times the normal mining speed
+    public static boolean flyInstant = true; // flying as soon as it is turned on
+    public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
+
+    public static int themeHue = Theme.PINK_HUE;
+    public static boolean themeGray;
+    public static final String DEFAULT_FONT = "rounded";
+    public static final int DEFAULT_SIZE = 150;
+    public static String font = DEFAULT_FONT;
+    public static int menuSize = DEFAULT_SIZE; // percent, shrunk if the screen is too small
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("quality_of_craft.properties");
+    }
+
+    public static void load() {
+        if (!Files.exists(file())) return;
+        Properties p = new Properties();
+        try (Reader in = Files.newBufferedReader(file())) {
+            p.load(in);
+            speed = clamp(Integer.parseInt(p.getProperty("freecam.speed", "10")), 1, 50);
+            fastSpeed = clamp(Integer.parseInt(p.getProperty("freecam.fastSpeed", "30")), 5, 100);
+            moveSpeed = clampMove(Double.parseDouble(p.getProperty("speed.speed", "6.5")));
+            flySpeed = clamp(Integer.parseInt(p.getProperty("fly.speed", "1")), 1, 10);
+            critChance = clamp(Integer.parseInt(p.getProperty("critical.chance", "100")), 0, 100);
+            mineSpeed = clamp(Integer.parseInt(p.getProperty("speedMine.speed", "5")), 1, 20);
+            flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
+            flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
+            themeHue = clamp(Integer.parseInt(
+                    p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
+            themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
+            menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, 150);
+            String f = p.getProperty("theme.font", DEFAULT_FONT);
+            font = java.util.Arrays.asList(Theme.FONTS).contains(f) ? f : DEFAULT_FONT;
+            if (p.getProperty("theme.defaults") == null) { // saved before 1.8.2: move old defaults to the new ones
+                if (menuSize == 100) menuSize = DEFAULT_SIZE;
+                if (font.equals("default")) font = DEFAULT_FONT;
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("[Quality of Craft] Could not read settings: " + e);
+        }
+    }
+
+    public static void save() {
+        Properties p = new Properties();
+        p.setProperty("freecam.speed", Integer.toString(speed));
+        p.setProperty("freecam.fastSpeed", Integer.toString(fastSpeed));
+        p.setProperty("speed.speed", Double.toString(moveSpeed));
+        p.setProperty("fly.speed", Integer.toString(flySpeed));
+        p.setProperty("critical.chance", Integer.toString(critChance));
+        p.setProperty("speedMine.speed", Integer.toString(mineSpeed));
+        p.setProperty("fly.instant", Boolean.toString(flyInstant));
+        p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
+        p.setProperty("theme.hue", Integer.toString(themeHue));
+        p.setProperty("theme.gray", Boolean.toString(themeGray));
+        p.setProperty("theme.size", Integer.toString(menuSize));
+        p.setProperty("theme.font", font);
+        p.setProperty("theme.defaults", "2");
+        try (Writer out = Files.newBufferedWriter(file())) {
+            p.store(out, "Quality of Craft");
+        } catch (IOException e) {
+            System.err.println("[Quality of Craft] Could not save settings: " + e);
+        }
+    }
+
+    public static double clampMove(double value) {
+        return Math.max(1.0, Math.min(30.0, value));
+    }
+
+    public static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+}

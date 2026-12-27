@@ -1,0 +1,15 @@
+{
+  "key.quality_of_craft.open": "Open Quality of Craft",
+  "key.quality_of_craft.freecam": "Toggle Freecam",
+  "key.quality_of_craft.speed": "Toggle Speed",
+  "key.quality_of_craft.auto_step": "Toggle Auto Step",
+  "key.quality_of_craft.fly": "Toggle Fly",
+  "key.quality_of_craft.jesus": "Toggle Jesus",
+  "key.quality_of_craft.no_fall_damage": "Toggle No Fall Damage",
+  "key.quality_of_craft.auto_swing": "Toggle Auto Swing",
+  "key.quality_of_craft.critical": "Toggle Critical",
+  "key.quality_of_craft.air_jump": "Toggle Air Jump",
+  "key.quality_of_craft.speed_mine": "Toggle Speed Mine",
+  "key.quality_of_craft.packet_mine": "Toggle Packet Mine",
+  "key.category.quality_of_craft.main": "Quality of Craft"
+}
