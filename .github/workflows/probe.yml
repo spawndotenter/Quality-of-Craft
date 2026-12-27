@@ -1,0 +1,49 @@
+name: probe
+on:
+  push:
+    branches: [multi-version]
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  signatures:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { mc: ['26.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1'] }
+    name: signatures (${{ matrix.mc }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.9.4' }
+      - run: cd 26 && gradle printClasspath -q -Pmc=${{ matrix.mc }}
+      - name: OUTPUT
+        shell: bash
+        run: |
+          cd 26; CP="$(cat cp.txt)"; tr ':' '\n' < cp.txt | grep '\.jar$' | while read j; do unzip -Z1 "$j" 2>/dev/null; done | grep '\.class$' | sed 's/\.class$//' | sort -u > all.txt
+          find1() { grep -E "(^|/)$1$" all.txt | grep -vE "^(it/unimi|org/|com/google)" | head -${2:-2}; }
+          sig() { for c in $(find1 "$1"); do echo "@@@CODE $c#sig"; javap -p -cp "$CP" "${c//\//.}" | grep -vE "Compiled from|lambda|^}|private static final (org|int|float|double|net.minecraft.resources|net.minecraft.network.syncher)" | grep -E "${2:-.}" | head -${3:-70}; done; [ -n "$(find1 "$1")" ] || echo "@@@CODE MISSING#$1"; }
+          code() { for c in $(find1 "$1" 1); do echo "@@@CODE $c#$2"; javap -p -c -cp "$CP" "${c//\//.}" | awk -v m=" $2\\\\(" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|ldc|if|getstatic" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//; s/^[0-9]+: //' | head -${3:-90}; done; }
+          sig SectionCompiler; code SectionCompiler compile 100
+          grep -E "client/renderer/.*(Fluid|Liquid)" all.txt | sed 's/^/@@@F /'
+          sig LiquidBlockRenderer; sig FluidRenderer; code FluidRenderer tesselate 70
+          sig LevelRenderer "Gizmo|Light|allChanged|Fog|late|Debug|Brightness"
+          for c in LevelRenderer GameRenderer LevelExtractor; do for f in $(find1 $c 1); do echo "@@@CODE $c#gizmousers"; javap -p -c -cp "$CP" "${f//\//.}" | awk '/^  [a-z].*\(.*\).*;$/{m=$0} /[Gg]izmo|setShaderFog|getBuffer.*Fog/{print m " <- " $0}' | sed -E 's/ +/ /g; s/#[0-9]+,? *[0-9]* *//' | uniq | head -60; done; done
+          grep -iE "gizmo" all.txt | grep -v fabric | sed 's/^/@@@F /' | head -60
+          sig LightCoordsUtil; sig BrightnessGetter; sig 'LevelRenderer\$BrightnessGetter'; grep -E "BrightnessGetter|LightCoords|LightTexture" all.txt | sed 's/^/@@@F /'
+          sig FogRenderer; sig 'FogRenderer\$FogMode'; sig RenderSystem "Fog"; sig GameRenderer "fog|getMainCamera|Camera|gameRenderState"
+          sig Gizmos; sig GizmoStyle; sig GizmoProperties; sig Camera "public|protected"
+          code LocalPlayer pick; sig LocalPlayer "pick|raycast|HitResult"
+          sig AttackRange; sig Player "nteractionRange|AttackRange|isWithin"; sig Entity "getPickRadius|getPosition|getEyePosition|isPassengerOfSame|distanceTo|isAttackable|fallDistance|getBoundingBox"
+          sig Options "enuBackground|enderDistance"; sig LivingEntity "isFallFlying|getArmor|getAttributeValue|getAbsorption|isAlive"
+          sig MultiPlayerGameMode "public"; sig ContainerInput; sig ClickType; sig Slot "public"; sig Inventory "public"; sig AbstractContainerMenu "containerId|slots"
+          sig EndCrystal "class"; sig PrimedTnt "class|Fuse"; sig MinecartTNT "isPrimed"; sig Creeper "getSwelling|isPowered|SwellDir"; sig RespawnAnchorBlock "CHARGE"; sig BedBlock "class"; sig ClipContext; sig 'ClipContext\$Block'; sig 'ClipContext\$Fluid'
+          sig ChunkPos; sig LevelChunk "getSections|getSection|getPos"; sig LevelChunkSection "public"; sig ClientChunkCache "getChunk"; sig ChunkAccess "getSections"; sig LevelHeightAccessor
+          sig ClientLevel "entitiesForRendering|getChunkSource"; sig EntityType "getCategory|PLAYER|ENDERMAN |ZOMBIFIED|getDescription|getWidth|class"; grep -E "world/entity/EntityTypes?$" all.txt | sed 's/^/@@@F /'; sig EntityTypes "PLAYER|ENDERMAN |ZOMBIFIED"; sig MobCategory "MONSTER"
+          sig EntityGetter "getEntities"; sig CharacterEvent; sig Screen "ackground|blur|Blur|char|anorama"; code Screen extractBackground; sig GuiEventListener "char"; sig DataComponents "PIERC"; sig Items " TOTEM"; sig Attributes "TOUGH"
+          sig BlockStateModel; sig ChunkSectionLayer; sig AABB "inflate|getCenter|move"; sig Vec3 "public"; sig BlockPos "withinManhattan|of\(|asLong|getCenter|betweenClosed|distSqr|distTo"; sig Registry "getValue|containsKey|getKey|get\("; sig BuiltInRegistries " BLOCK|ENTITY_TYPE"; sig Identifier "tryParse|parse|getPath"
+          sig Block "getName|defaultBlockState"; sig 'BlockBehaviour\$BlockStateBase' "isAir|isSolidRender|hasBlockEntity|getBlock"; sig Fluid "isSame"; sig FluidState "getType|is\("
+          sig ModelLoadingPlugin; sig 'ModelLoadingPlugin\$Context'; sig WrapperBlockStateModel; sig FabricBlockStateModel; sig QuadEmitter; sig MutableQuadView "color|cullFace|emissive|ambient|Layer|chunkLayer"; sig 'ModelModifier\$AfterBakeBlock'; sig 'ModelModifier\$AfterBakeBlock\$Context'
+          sig TamableAnimal "isOwned"; sig GuiGraphicsExtractor "blur|Blur|stratum"
