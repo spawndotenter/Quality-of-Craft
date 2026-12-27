@@ -14,7 +14,8 @@ jobs:
       matrix:
         include:
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
-    name: Play ${{ matrix.mc }}
+          - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1', sodium: 'mc1.21.11-0.8.15-fabric' }
+    name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,6 +23,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '${{ matrix.gradle }}' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri
+      - if: matrix.sodium
+        run: |
+          mkdir -p build/run/clientGameTest/mods; cd build/run/clientGameTest/mods
+          curl -fsSL -o sodium.jar "https://api.modrinth.com/maven/maven/modrinth/sodium/${{ matrix.sodium }}/sodium-${{ matrix.sodium }}.jar"; ls -la
       - run: xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }} || xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }}
         working-directory: ${{ matrix.dir }}
       - name: SHOTS

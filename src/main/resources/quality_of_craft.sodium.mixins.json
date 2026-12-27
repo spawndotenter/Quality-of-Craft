@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.qualityofcraft.mixin.sodium",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["SodiumChunkMixin", "SodiumFluidMixin", "SodiumLightMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
