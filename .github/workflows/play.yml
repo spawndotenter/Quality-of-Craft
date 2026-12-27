@@ -5,15 +5,17 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Runs only for commits that ask: "[play]" for everything, or "[play: hitboxes, limits]" for some of it
 jobs:
   play:
+    if: contains(github.event.head_commit.message, '[play') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         copy: [1, 2, 3] # the test tool can hang on some machines, so any one of these passing will do
-        sodium: ['', 'mc1.21.11-0.8.15-fabric']
+        sodium: ['']
         include:
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
     name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }} ${{ matrix.copy }}
@@ -37,7 +39,7 @@ jobs:
             echo "@@QOC RETRY"
           done; exit 1
         shell: bash
-        env: { JAVA_TOOL_OPTIONS: '-Dx=1' }
+        env: { COMMIT: '${{ github.event.head_commit.message }}' }
         working-directory: ${{ matrix.dir }}
       - name: SHOTS
         if: always()

@@ -10,6 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** Module settings, saved in config/quality_of_craft.properties. Keybinds are saved by Minecraft. */
 public final class Config {
+    public static boolean noLimits; // lets module settings go past their usual limits
     public static int speed = 10;
     public static int fastSpeed = 30;
     public static double moveSpeed = 6.5; // Speed module, blocks per second
@@ -46,17 +47,19 @@ public final class Config {
         Properties p = new Properties();
         try (Reader in = Files.newBufferedReader(file())) {
             p.load(in);
-            speed = clamp(Integer.parseInt(p.getProperty("freecam.speed", "10")), 1, 50);
-            fastSpeed = clamp(Integer.parseInt(p.getProperty("freecam.fastSpeed", "30")), 5, 100);
-            moveSpeed = clampMove(Double.parseDouble(p.getProperty("speed.speed", "6.5")));
-            flySpeed = clamp(Integer.parseInt(p.getProperty("fly.speed", "1")), 1, 10);
-            critChance = clamp(Integer.parseInt(p.getProperty("critical.chance", "100")), 0, 100);
-            mineSpeed = clamp(Integer.parseInt(p.getProperty("speedMine.speed", "5")), 1, 20);
-            xrayTransparency = clamp(Integer.parseInt(p.getProperty("xray.transparency", "100")), 0, 100);
+            noLimits = Boolean.parseBoolean(p.getProperty("noLimits", "false"));
+            speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
+            fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
+            moveSpeed = Double.parseDouble(p.getProperty("speed.speed", "6.5"));
+            flySpeed = Integer.parseInt(p.getProperty("fly.speed", "1"));
+            critChance = Integer.parseInt(p.getProperty("critical.chance", "100"));
+            mineSpeed = Integer.parseInt(p.getProperty("speedMine.speed", "5"));
+            xrayTransparency = Integer.parseInt(p.getProperty("xray.transparency", "100"));
             xrayLiquids = Boolean.parseBoolean(p.getProperty("xray.liquids", "true"));
-            entityReach = clampStep(Double.parseDouble(p.getProperty("reach.entity", "1")), 0, 10);
-            blockReach = clampStep(Double.parseDouble(p.getProperty("reach.block", "2")), 0, 10);
-            hitboxScale = clampStep(Double.parseDouble(p.getProperty("hitboxes.scale", "1.25")), 1, 3);
+            entityReach = Double.parseDouble(p.getProperty("reach.entity", "1"));
+            blockReach = Double.parseDouble(p.getProperty("reach.block", "2"));
+            hitboxScale = Double.parseDouble(p.getProperty("hitboxes.scale", "1.25"));
+            Setting.limitAll();
             Hitboxes.setTargets(java.util.Arrays.asList(
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
@@ -86,6 +89,7 @@ public final class Config {
 
     public static void save() {
         Properties p = new Properties();
+        p.setProperty("noLimits", Boolean.toString(noLimits));
         p.setProperty("freecam.speed", Integer.toString(speed));
         p.setProperty("freecam.fastSpeed", Integer.toString(fastSpeed));
         p.setProperty("speed.speed", Double.toString(moveSpeed));
@@ -125,15 +129,6 @@ public final class Config {
 
     public static int clampTime(int ms) {
         return clamp(ms, MenuAnimation.MIN_MS, MenuAnimation.MAX_MS);
-    }
-
-    public static double clampMove(double value) {
-        return Math.max(1.0, Math.min(30.0, value));
-    }
-
-    /** Kept to quarters, and between min and max. */
-    public static double clampStep(double value, double min, double max) {
-        return Math.max(min, Math.min(max, Math.round(value * 4) / 4.0));
     }
 
     public static int clamp(int value, int min, int max) {

@@ -6,6 +6,7 @@ import java.util.TreeSet;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 
 /** Makes chosen mobs and players easier to hit, by letting your aim land a little outside them. */
 public final class Hitboxes {
@@ -27,6 +28,19 @@ public final class Hitboxes {
     static void setTargets(Collection<String> ids) {
         targets.clear();
         for (String id : ids) if (!id.isBlank()) targets.add(id.trim());
+    }
+
+    /** The most that any picked kind grows by, on each side. */
+    public static double largestMargin() {
+        if (!active) return 0;
+        float widest = 0;
+        for (String id : targets) {
+            Identifier key = Identifier.tryParse(id);
+            if (key != null && Registries.ENTITY_TYPE.containsId(key)) {
+                widest = Math.max(widest, Registries.ENTITY_TYPE.get(key).getWidth());
+            }
+        }
+        return (Config.hitboxScale - 1) * widest / 2;
     }
 
     /** The margin around an entity that still counts as aiming at it. */

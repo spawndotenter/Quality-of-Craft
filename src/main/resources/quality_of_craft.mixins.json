@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.qualityofcraft.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["AttackRangeMixin", "BlockStateMixin", "CameraMixin", "EntityMixin", "FluidRendererMixin", "GameOptionsMixin", "LivingEntityMixin", "MinecraftClientMixin", "PlayerEntityMixin", "PlayerMoveC2SPacketMixin", "SectionBuilderMixin", "WorldRendererMixin"],
+  "client": ["AttackRangeMixin", "BlockStateMixin", "CameraMixin", "ClientPlayerEntityMixin", "EntityMixin", "FluidRendererMixin", "GameOptionsMixin", "LivingEntityMixin", "MinecraftClientMixin", "PlayerEntityMixin", "PlayerMoveC2SPacketMixin", "SectionBuilderMixin", "WorldRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }

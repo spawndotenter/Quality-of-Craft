@@ -74,6 +74,8 @@ public class MenuScreen extends Screen {
     private boolean picking, draggingPick;
     private String search = "";
     private float pickScroll;
+    private Setting typing; // the number being typed in, or null
+    private String typed = "";
     private boolean listening; // waiting for a new keybind
     private float scale = 1, left, top;
 
@@ -339,6 +341,12 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean charTyped(CharInput input) {
+        if (typing != null) {
+            String c = input.asString();
+            if (typed.length() < 7 && (c.length() == 1 && Character.isDigit(c.charAt(0))
+                    || c.equals(".") && !typed.contains("."))) typed += c;
+            return true;
+        }
         if (settingsOpen && picking) {
             if (input.isValidChar() && search.length() < 24) {
                 search += input.asString();
@@ -430,6 +438,8 @@ public class MenuScreen extends Screen {
 
         text(ctx, "Blur the background", 126, 127, 1f, pale());
         button(ctx, Config.blur ? "ON" : "OFF", 310, 122, 108, mx, my);
+        textFit(ctx, "No limits on module settings", 126, 209, 1f, 178, pale());
+        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 204, 108, mx, my);
         if (!Config.blur) return;
         text(ctx, "Blur animation", 126, 155, 1f, pale());
         if (Config.blurFade) time(ctx, Config.blurMs, 150, mx, my);
@@ -485,7 +495,10 @@ public class MenuScreen extends Screen {
         if (!Config.closeAnimation.equals("instant")) {
             Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 66));
         }
-        if (inside(mx, my, 310, 122, 108, 18)) {
+        if (inside(mx, my, 310, 204, 108, 18)) {
+            Config.noLimits = !Config.noLimits;
+            Setting.limitAll(); // turning it off brings everything back in range
+        } else if (inside(mx, my, 310, 122, 108, 18)) {
             Config.blur = !Config.blur;
         } else if (Config.blur) {
             if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 150));
@@ -684,12 +697,9 @@ public class MenuScreen extends Screen {
         if (module == FREECAM) {
             description(ctx, "Fly the camera while you stay still.",
                     "WASD move, Space up, Shift down,", "Sprint to go faster.");
-            stepper(ctx, "Speed", Integer.toString(Config.speed), 92, mx, my);
-            stepper(ctx, "Sprint speed", Integer.toString(Config.fastSpeed), 116, mx, my);
         } else if (module == SPEED) {
             description(ctx, "Move at one fixed speed, in blocks",
                     "per second. Walking is about 4.3,", "sprinting about 5.6.");
-            stepper(ctx, "Speed", Double.toString(Config.moveSpeed), 92, mx, my);
         } else if (module == AUTO_STEP) {
             description(ctx, "Walk straight up one-block ledges",
                     "like stairs, without jumping.", "Pauses while you sneak.");
@@ -705,32 +715,26 @@ public class MenuScreen extends Screen {
         } else if (module == CRITICAL) {
             description(ctx, "Makes every melee hit critical, even",
                     "weak, sprinting or standing hits.", "Vanilla servers only.");
-            stepper(ctx, "Crit chance", Config.critChance + "%", 92, mx, my);
         } else if (module == AIR_JUMP) {
             description(ctx, "Tap jump while you're in the air to",
                     "jump again, as often as you like.", "Falls can still hurt.");
         } else if (module == SPEED_MINE) {
             description(ctx, "Mine faster. Servers time your",
                     "breaks themselves, so expect less", "of it away from singleplayer.");
-            stepper(ctx, "Mine speed", Config.mineSpeed + "x", 92, mx, my);
         } else if (module == PACKET_MINE) {
             description(ctx, "Click blocks, or hold and sweep over",
                     "them, to queue them for mining. They", "go red. Click a waiting one to drop it.");
         } else if (module == XRAY) {
             description(ctx, "Makes every block invisible except ores.",
                     "Lower the transparency to keep the", "other blocks faintly visible.");
-            stepper(ctx, "Block transparency", Config.xrayTransparency + "%", 92, mx, my);
             textFit(ctx, "Show liquids", 126, 121, 1f, 150, WHITE);
             button(ctx, Config.xrayLiquids ? "ON" : "OFF", 290, 116, 108, mx, my);
         } else if (module == REACH) {
             description(ctx, "Reach further than normal, in blocks.",
                     "Servers allow at most 3 extra to hit", "and 1 to mine or place, so it stops there.");
-            stepper(ctx, "Entity reach", "+" + number(Config.entityReach), 92, mx, my);
-            stepper(ctx, "Block reach", "+" + number(Config.blockReach), 116, mx, my);
         } else if (module == HITBOXES) {
             description(ctx, "Your aim still counts a little outside",
                     "the entities you pick, as if they", "were bigger.");
-            stepper(ctx, "Size", number(Config.hitboxScale) + "x", 92, mx, my);
             textFit(ctx, "Entity whitelist", 126, 121, 1f, 150, WHITE);
             button(ctx, "", 290, 116, 108, mx, my);
             textFit(ctx, targetsLabel(), 296, 121, 1f, 84, WHITE);
@@ -746,12 +750,14 @@ public class MenuScreen extends Screen {
                 description(ctx, "Fly like in creative: double-tap",
                         "Space to take off, Space up,", "Shift down.");
             }
-            stepper(ctx, "Fly speed", Config.flySpeed + "x", 92, mx, my);
             textFit(ctx, "Instant fly", 126, 121, 1f, 150, WHITE);
             button(ctx, Config.flyInstant ? "ON" : "OFF", 290, 116, 108, mx, my);
             textFit(ctx, "Legacy fly", 126, 145, 1f, 150, WHITE);
             button(ctx, Config.flyLegacy ? "ON" : "OFF", 290, 140, 108, mx, my);
         }
+
+        Setting[] numbers = numbers(module);
+        for (int i = 0; i < numbers.length; i++) stepper(ctx, numbers[i], 92 + i * 24, mx, my);
 
         int ky = keyY();
         text(ctx, "Keybind", 126, ky + 5, 1f, WHITE);
@@ -765,22 +771,57 @@ public class MenuScreen extends Screen {
         }
     }
 
-    /** 2 instead of 2.0 */
-    private static String number(double value) {
-        return value == Math.rint(value) ? Integer.toString((int) value) : Double.toString(value);
-    }
-
     private void description(DrawContext ctx, String a, String b, String c) {
         textFit(ctx, a, 126, 44, 1f, 290, pale());
         textFit(ctx, b, 126, 56, 1f, 290, pale());
         textFit(ctx, c, 126, 68, 1f, 290, pale());
     }
 
-    private void stepper(DrawContext ctx, String label, String value, int y, int mx, int my) {
-        textFit(ctx, label, 126, y + 5, 1f, 150, WHITE);
+    /** The numbers a module lets you change, from the top row down. */
+    private static Setting[] numbers(int module) {
+        switch (module) {
+            case FREECAM: return new Setting[] {Setting.FREECAM_SPEED, Setting.FREECAM_SPRINT};
+            case SPEED: return new Setting[] {Setting.SPEED};
+            case FLY: return new Setting[] {Setting.FLY_SPEED};
+            case CRITICAL: return new Setting[] {Setting.CRIT_CHANCE};
+            case SPEED_MINE: return new Setting[] {Setting.MINE_SPEED};
+            case XRAY: return new Setting[] {Setting.XRAY_TRANSPARENCY};
+            case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
+            case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
+            default: return new Setting[0];
+        }
+    }
+
+    /** Minus and plus, with the number between them. Click the number to type one. */
+    private void stepper(DrawContext ctx, Setting setting, int y, int mx, int my) {
+        textFit(ctx, setting.label, 126, y + 5, 1f, 150, WHITE);
         button(ctx, "-", 290, y, 18, mx, my);
-        centered(ctx, value, 344, y + 5, 60, WHITE);
+        boolean editing = typing == setting;
+        if (editing || inside(mx, my, 311, y, 66, 18)) {
+            box(ctx, 311, y, 66, 18, editing ? WHITE : muted());
+            box(ctx, 312, y + 1, 64, 16, Theme.color(0xFF261328));
+        }
+        centered(ctx, editing ? typed + "_" : setting.shown(), 344, y + 5, 58, WHITE);
         button(ctx, "+", 380, y, 18, mx, my);
+    }
+
+    private void change(Setting setting, double value) {
+        double before = setting.get();
+        setting.set(value);
+        if (setting == Setting.XRAY_TRANSPARENCY && XRay.active && setting.get() != before) XRay.rebuild();
+        Config.save();
+    }
+
+    /** Uses the number being typed, if there is one. */
+    private void finishTyping() {
+        Setting setting = typing;
+        typing = null;
+        if (setting == null) return;
+        try {
+            change(setting, Double.parseDouble(typed));
+        } catch (NumberFormatException e) {
+            // Nothing usable was typed, so leave it as it was
+        }
     }
 
     private void button(DrawContext ctx, String label, int x, int y, int w, int mx, int my) {
@@ -791,32 +832,30 @@ public class MenuScreen extends Screen {
 
     private void settingsClick(int mx, int my) {
         listening = false;
+        Setting[] numbers = numbers(module);
+        for (int i = 0; i < numbers.length; i++) {
+            Setting setting = numbers[i];
+            int y = 92 + i * 24;
+            if (inside(mx, my, 290, y, 18, 18)) {
+                change(setting, setting.get() - setting.step);
+                return;
+            } else if (inside(mx, my, 380, y, 18, 18)) {
+                change(setting, setting.get() + setting.step);
+                return;
+            } else if (inside(mx, my, 311, y, 66, 18)) {
+                typing = setting;
+                typed = "";
+                return;
+            }
+        }
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
-        } else if ((module == FREECAM || module == SPEED || module == FLY || module == CRITICAL
-                || module == SPEED_MINE || module == XRAY || module == REACH || module == HITBOXES) && inside(mx, my, 290, 92, 18, 18)) {
-            changeSpeed(-1);
-        } else if ((module == FREECAM || module == SPEED || module == FLY || module == CRITICAL
-                || module == SPEED_MINE || module == XRAY || module == REACH || module == HITBOXES) && inside(mx, my, 380, 92, 18, 18)) {
-            changeSpeed(1);
         } else if (module == XRAY && inside(mx, my, 290, 116, 108, 18)) {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
             if (XRay.active) XRay.rebuild();
-        } else if (module == REACH && inside(mx, my, 290, 116, 18, 18)) {
-            Config.blockReach = Config.clampStep(Config.blockReach - 0.5, 0, 10);
-            Config.save();
-        } else if (module == REACH && inside(mx, my, 380, 116, 18, 18)) {
-            Config.blockReach = Config.clampStep(Config.blockReach + 0.5, 0, 10);
-            Config.save();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
             openPicker(true);
-        } else if (module == FREECAM && inside(mx, my, 290, 116, 18, 18)) {
-            Config.fastSpeed = Config.clamp(Config.fastSpeed - 5, 5, 100);
-            Config.save();
-        } else if (module == FREECAM && inside(mx, my, 380, 116, 18, 18)) {
-            Config.fastSpeed = Config.clamp(Config.fastSpeed + 5, 5, 100);
-            Config.save();
         } else if (module == FLY && inside(mx, my, 290, 116, 108, 18)) {
             Config.flyInstant = !Config.flyInstant;
             Fly.restart();
@@ -835,28 +874,6 @@ public class MenuScreen extends Screen {
         return module == FLY ? 170 : 145;
     }
 
-    private void changeSpeed(int direction) {
-        if (module == FREECAM) {
-            Config.speed = Config.clamp(Config.speed + direction, 1, 50);
-        } else if (module == SPEED) {
-            Config.moveSpeed = Config.clampMove(Config.moveSpeed + direction * 0.5);
-        } else if (module == CRITICAL) {
-            Config.critChance = Config.clamp(Config.critChance + direction * 5, 0, 100);
-        } else if (module == SPEED_MINE) {
-            Config.mineSpeed = Config.clamp(Config.mineSpeed + direction, 1, 20);
-        } else if (module == XRAY) {
-            Config.xrayTransparency = Config.clamp(Config.xrayTransparency + direction * 10, 0, 100);
-            if (XRay.active) XRay.rebuild();
-        } else if (module == REACH) {
-            Config.entityReach = Config.clampStep(Config.entityReach + direction * 0.5, 0, 10);
-        } else if (module == HITBOXES) {
-            Config.hitboxScale = Config.clampStep(Config.hitboxScale + direction * 0.25, 1, 3);
-        } else {
-            Config.flySpeed = Config.clamp(Config.flySpeed + direction, 1, 10);
-        }
-        Config.save();
-    }
-
     private void bind(KeyInput key) {
         listening = false;
         if (QualityOfCraft.openKey.matchesKey(key)) return; // keep the menu key free
@@ -870,6 +887,7 @@ public class MenuScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (animation.isClosing()) return true;
         animation.endPreview();
+        finishTyping(); // clicking anywhere else keeps what you typed
         if (click.button() == 0) {
             layout();
             double sx = click.x(), sy = click.y();
@@ -935,6 +953,12 @@ public class MenuScreen extends Screen {
         animation.endPreview();
         if (listening) {
             bind(key);
+            return true;
+        }
+        if (typing != null) {
+            if (key.key() == 257 || key.key() == 335) finishTyping(); // either Enter key
+            if (key.key() == 256) typing = null; // Esc
+            if (key.key() == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
             return true;
         }
         if (settingsOpen && picking) {

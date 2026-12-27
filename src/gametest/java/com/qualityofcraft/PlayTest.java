@@ -36,7 +36,15 @@ public class PlayTest implements FabricClientGameTest {
         if (!ok) failures.add(where + name + " (" + detail + ")");
     }
 
+    // A commit message with "[play: hitboxes, menu]" runs only the sections whose names contain those words
+    private static final java.util.regex.Matcher ONLY = java.util.regex.Pattern.compile("\\[play: ([^\\]]+)]")
+            .matcher(String.valueOf(System.getenv("COMMIT")));
+    private static final String[] WANTED = ONLY.find() ? ONLY.group(1).split(", *") : new String[] {""};
+
     private void section(String name, Runnable test) {
+        boolean wanted = false;
+        for (String word : WANTED) wanted |= name.contains(word);
+        if (!wanted) return;
         try {
             test.run();
         } catch (Throwable e) {
@@ -150,6 +158,7 @@ public class PlayTest implements FabricClientGameTest {
             modules(false);
             newModules(false);
             section("config tab", this::configTab);
+            section("limits", this::limits);
             section("pause menu", this::pauseMenu);
         }
         where = "server: ";
@@ -368,6 +377,43 @@ public class PlayTest implements FabricClientGameTest {
         });
     }
 
+    private double typeSpeed(String number) {
+        clickMenu(344, 101);
+        input.typeChars(number);
+        game.waitTicks(1);
+        if (number.equals("250")) game.takeScreenshot("typing");
+        input.pressKey(GLFW.GLFW_KEY_ENTER);
+        game.waitTicks(1);
+        return game.computeOnClient(mc -> Config.moveSpeed);
+    }
+
+    private void limits() {
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(20);
+        game.waitTicks(1);
+        clickMenu(403, 32); // Speed's settings
+        double limited = typeSpeed("250"), exact = typeSpeed("7.25");
+        clickMenu(389, 101);
+        double stepped = game.computeOnClient(mc -> Config.moveSpeed);
+        clickMenu(50, 75);
+        clickMenu(364, 213);
+        game.takeScreenshot("no-limits");
+        clickMenu(50, 20);
+        clickMenu(403, 32);
+        double free = typeSpeed("250"), top = typeSpeed("99999");
+        clickMenu(50, 75);
+        clickMenu(364, 213);
+        double back = game.computeOnClient(mc -> Config.moveSpeed);
+        check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
+                limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
+        on(() -> { Config.moveSpeed = 6.5; Config.save(); });
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
     private long now; // what the menu's animations think the time is, in ms
 
     private void shot(String name, long ms) {
@@ -551,6 +597,14 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> Hitboxes.targets.remove("minecraft:pig"));
             check("Hitboxes only grows what you picked", !off && !players && pig, off + " " + players + " " + pig);
             check("and that hit counts", hp < 10, hp);
+            run("kill @e[type=pig]", "summon pig 0.5 100 6.0 {NoAI:1b,Silent:1b,Health:10f}");
+            aimAt(2.0, 101, 2.5); // the pig is 5 blocks away and well to the side
+            boolean small = aimingAtPig();
+            on(() -> { Hitboxes.targets.add("minecraft:pig"); Setting.HITBOX_SCALE.set(10); });
+            game.waitTicks(3);
+            boolean big = aimingAtPig();
+            on(() -> { Hitboxes.targets.remove("minecraft:pig"); Config.hitboxScale = 1.25; });
+            check("Hitboxes at 10x", !small && big, small + " " + big);
         });
         if (dedicated) return;
         section("new settings", () -> {
