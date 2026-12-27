@@ -3,7 +3,6 @@ package com.qualityofcraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +16,11 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Walk on water and lava. Hold sneak to go under. */
+/**
+ * Walk on water and lava. Hold sneak to go under.
+ * Servers run their own gravity on you between packets, so lava there still burns you without
+ * Fire Resistance. Nothing the client sends can stop that.
+ */
 public final class Jesus {
     public static boolean active;
 
@@ -42,8 +45,6 @@ public final class Jesus {
         Entity entity = ((EntityCollisionContext) context).getEntity();
         if (entity == null || !isYou(entity) || entity.isShiftKeyDown()) return null;
         double height = fluid.getHeight(world, pos);
-        // Servers burn you for touching lava's surface, so stand just above it
-        if (fluid.is(FluidTags.LAVA)) height = Math.min(1, height + 0.02);
         if (entity.getY() < pos.getY() + height - 1.0e-5) return null; // already below it
         return Shapes.box(0, 0, 0, 1, height, 1);
     }
