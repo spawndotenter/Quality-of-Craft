@@ -385,15 +385,15 @@ public class PlayTest implements FabricClientGameTest {
         clickMenu(50, 75);
         game.takeScreenshot("config-tab");
         clickMenu(196, 62); // second row, first column
-        check("picking an animation", game.computeOnClient(mc -> Config.menuAnimation).equals("right"),
+        check("picking an animation", game.computeOnClient(mc -> Config.menuAnimation).equals("zoom"),
                 game.computeOnClient(mc -> Config.menuAnimation));
         on(() -> now += 5000);
         game.waitTicks(1);
-        clickMenu(364, 147);
+        clickMenu(364, 101);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurrinessValue() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 147);
-        clickMenu(346, 192);
+        clickMenu(364, 101);
+        clickMenu(346, 146);
         check("blur fade picked", game.computeOnClient(mc -> Config.blur && Config.blurFade), "");
         input.pressKey(MENU);
         game.waitTicks(2);

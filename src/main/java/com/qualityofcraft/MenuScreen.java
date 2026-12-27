@@ -122,8 +122,8 @@ public class MenuScreen extends Screen {
         left = (width - W * scale) / 2f;
         top = (height - H * scale) / 2f;
         float zoom = animation.zoom();
-        left += W * scale * (1 - zoom) / 2 + animation.slideX() * (left + W * scale + 8);
-        top += H * scale * (1 - zoom) / 2 + animation.slideY() * (top + H * scale + 8);
+        left += W * scale * (1 - zoom) / 2;
+        top += H * scale * (1 - zoom) / 2;
         scale *= zoom;
     }
 
@@ -426,11 +426,11 @@ public class MenuScreen extends Screen {
             option(ctx, MenuAnimation.LABELS[i], cellX(i), 28 + i / 2 * 24,
                     MenuAnimation.NAMES[i].equals(Config.menuAnimation), mx, my);
         }
-        text(ctx, "Blur the background", 126, 143, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 138, 108, mx, my);
-        text(ctx, "Blur animation", 126, 169, 1f, pale());
-        option(ctx, "Instant", cellX(0), 182, !Config.blurFade, mx, my);
-        option(ctx, "Fade in (.5s)", cellX(1), 182, Config.blurFade, mx, my);
+        text(ctx, "Blur the background", 126, 97, 1f, pale());
+        button(ctx, Config.blur ? "ON" : "OFF", 310, 92, 108, mx, my);
+        text(ctx, "Blur animation", 126, 123, 1f, pale());
+        option(ctx, "Instant", cellX(0), 136, !Config.blurFade, mx, my);
+        option(ctx, "Fade in (.5s)", cellX(1), 136, Config.blurFade, mx, my);
     }
 
     /** One of several choices, with a white border when it's the chosen one. */
@@ -451,11 +451,11 @@ public class MenuScreen extends Screen {
                 return;
             }
         }
-        if (inside(mx, my, 310, 138, 108, 18)) {
+        if (inside(mx, my, 310, 92, 108, 18)) {
             Config.blur = !Config.blur;
-        } else if (inside(mx, my, cellX(0), 182, CELL_W, 20)) {
+        } else if (inside(mx, my, cellX(0), 136, CELL_W, 20)) {
             Config.blurFade = false;
-        } else if (inside(mx, my, cellX(1), 182, CELL_W, 20)) {
+        } else if (inside(mx, my, cellX(1), 136, CELL_W, 20)) {
             Config.blurFade = true;
             animation.openBlur();
         }
