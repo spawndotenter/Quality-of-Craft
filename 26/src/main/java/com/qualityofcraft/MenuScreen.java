@@ -516,14 +516,14 @@ public class MenuScreen extends BaseScreen {
         listening = false;
         if (QualityOfCraft.openKey.matches(key)) return; // keep the menu key free
         moduleKey(module).setKey(
-                key.key() == 256 ? InputConstants.UNKNOWN : InputConstants.getKey(key)); // 256 = Esc
+                key.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(key));
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
@@ -580,7 +580,7 @@ public class MenuScreen extends BaseScreen {
             bind(key);
             return true;
         }
-        if (settingsOpen && key.key() == 256) { // Esc goes back to the module list
+        if (settingsOpen && key.key() == InputConstants.KEY_ESCAPE) { // Esc goes back to the module list
             settingsOpen = false;
             return true;
         }

@@ -1,5 +1,6 @@
 package com.qualityofcraft;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -20,6 +21,8 @@ import net.minecraft.world.phys.AABB;
 
 /** Plays through every module in the real game, in singleplayer and on a dedicated server. */
 public class PlayTest implements FabricClientGameTest {
+    private static final int W = InputConstants.KEY_W, SPACE = InputConstants.KEY_SPACE, G = InputConstants.KEY_G;
+    private static final int MENU = InputConstants.KEY_GRAVE, ESC = InputConstants.KEY_ESCAPE, LEFT = InputConstants.MOUSE_BUTTON_LEFT;
     private final List<String> failures = new ArrayList<>();
     private ClientGameTestContext game;
     private TestInput input;
@@ -39,8 +42,8 @@ public class PlayTest implements FabricClientGameTest {
             e.printStackTrace();
         }
         game.runOnClient(mc -> allOff());
-        for (int key : new int[] {32, 87, 340}) input.releaseKey(key);
-        input.releaseMouse(0);
+        for (int key : new int[] {SPACE, W}) input.releaseKey(key);
+        input.releaseMouse(LEFT);
     }
 
     private static void allOff() {
@@ -117,7 +120,7 @@ public class PlayTest implements FabricClientGameTest {
         double scale = game.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
         input.setCursorPos(x * scale, y * scale);
         game.waitTick();
-        input.pressMouse(0);
+        input.pressMouse(LEFT);
         game.waitTick();
     }
 
@@ -125,6 +128,7 @@ public class PlayTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         game = context;
         input = context.getInput();
+        System.out.println("@@QOC keys G=" + G + " W=" + W + " ~=" + MENU + " esc=" + ESC + " left=" + LEFT + " f8=" + InputConstants.KEY_F8 + " none=" + InputConstants.UNKNOWN.getValue());
         where = "menu: ";
         section("title screen", this::titleScreen);
         where = "singleplayer: ";
@@ -167,13 +171,13 @@ public class PlayTest implements FabricClientGameTest {
                 String.valueOf((Object) game.computeOnClient(mc -> String.valueOf(ScreenAccess.get(mc)))));
         game.waitTicks(5);
         game.takeScreenshot("menu-modules");
-        input.pressKey(96);
+        input.pressKey(MENU);
         game.waitTicks(2);
         check("~ goes back to the title", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof TitleScreen), "");
     }
 
     private void pauseMenu() {
-        input.pressKey(256);
+        input.pressKey(ESC);
         game.waitForScreen(PauseScreen.class);
         game.waitTicks(3);
         game.takeScreenshot("pause");
@@ -189,27 +193,27 @@ public class PlayTest implements FabricClientGameTest {
         input.scroll(-3);
         game.waitTicks(2);
         game.takeScreenshot("menu-scrolled");
-        input.pressKey(96);
+        input.pressKey(MENU);
         game.waitTicks(2);
-        input.pressKey(256);
+        input.pressKey(ESC);
         game.waitTicks(5);
     }
 
     private void modules(boolean dedicated) {
         section("keybinds", () -> {
             arena();
-            input.pressKey(71);
+            input.pressKey(G);
             game.waitTicks(3);
             check("G turns Speed on", game.computeOnClient(mc -> Speed.active), "");
             if (!dedicated) game.takeScreenshot("toast");
             double z = me(p -> p.getZ());
-            input.holdKeyFor(87, 20);
+            input.holdKeyFor(W, 20);
             double moved = me(p -> p.getZ()) - z;
             check("Speed moves 6.5 blocks a second", moved > 5.3 && moved < 7.2, moved);
-            input.pressKey(96);
+            input.pressKey(MENU);
             game.waitTicks(3);
             check("~ opens the menu", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen), "");
-            input.pressKey(96);
+            input.pressKey(MENU);
             game.waitTicks(3);
             check("~ closes it", game.computeOnClient(mc -> ScreenAccess.get(mc) == null), "");
         });
@@ -225,8 +229,9 @@ public class PlayTest implements FabricClientGameTest {
         section("jesus", () -> {
             for (String fluid : new String[] {"water", "lava"}) {
                 arena();
-                run("fill -4 98 -4 4 98 4 stone", "fill -4 99 -4 4 99 4 " + fluid);
+                run("fill -4 98 -4 4 98 4 stone", "tp @a 0.5 120 0.5");
                 on(() -> Jesus.active = true);
+                run("fill -4 99 -4 4 99 4 " + fluid);
                 float hp = drop(25);
                 double y = me(p -> p.getY());
                 check("stands on " + fluid, y > 99.8 && y < 100, y);
@@ -238,27 +243,23 @@ public class PlayTest implements FabricClientGameTest {
         section("auto step", () -> {
             arena();
             run("fill -3 100 3 3 100 8 stone");
-            input.holdKeyFor(87, 25);
+            input.holdKeyFor(W, 25);
             double without = me(p -> p.getY());
             run("tp @a 0.5 100 0.5 0 0");
             game.waitTicks(5);
             on(() -> AutoStep.active = true);
-            input.holdKeyFor(87, 25);
+            input.holdKeyFor(W, 25);
             game.waitTicks(5);
             double with = me(p -> p.getY());
             check("Auto Step climbs a block", without < 100.5 && with >= 101, without + " -> " + with);
         });
         section("critical", () -> {
             arena();
-            float normal = pigDamage(() -> input.pressMouse(0));
+            float normal = pigDamage(() -> input.pressMouse(LEFT));
             check("normal hit", normal > 0.9 && normal < 1.1, normal);
             on(() -> Critical.active = true);
-            float crit = pigDamage(() -> input.pressMouse(0));
+            float crit = pigDamage(() -> input.pressMouse(LEFT));
             check("Critical makes it 1.5x", crit > 1.4 && crit < 1.6, crit);
-            input.holdKey(87);
-            input.holdKey(341);
-            input.releaseKey(87);
-            input.releaseKey(341);
         });
         section("auto swing", () -> {
             arena();
@@ -270,7 +271,7 @@ public class PlayTest implements FabricClientGameTest {
         });
         section("air jump", () -> {
             arena();
-            input.holdKeyFor(32, 1);
+            input.holdKeyFor(SPACE, 1);
             double plain = 0;
             for (int i = 0; i < 12; i++) {
                 game.waitTick();
@@ -280,7 +281,7 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> AirJump.active = true);
             double best = 0;
             for (int i = 0; i < 6; i++) {
-                input.holdKeyFor(32, 2);
+                input.holdKeyFor(SPACE, 2);
                 game.waitTicks(4);
                 best = Math.max(best, me(p -> p.getY()));
             }
@@ -300,7 +301,7 @@ public class PlayTest implements FabricClientGameTest {
             for (int x = -1; x <= 1; x++) {
                 int bx = x;
                 aim(bx, 101, 2);
-                input.pressMouse(0);
+                input.pressMouse(LEFT);
                 game.waitTicks(2);
             }
             int queued = game.computeOnClient(mc -> PacketMine.size());
@@ -312,14 +313,14 @@ public class PlayTest implements FabricClientGameTest {
                     airAt(-1, 101, 2) + " " + airAt(0, 101, 2) + " " + airAt(1, 101, 2));
             run("fill 0 101 2 0 101 4 dirt");
             aim(0, 101, 2);
-            input.holdMouseFor(0, 110);
+            input.holdMouseFor(LEFT, 110);
             check("holding digs through", airAt(0, 101, 2) && airAt(0, 101, 3), airAt(0, 101, 2) + " " + airAt(0, 101, 3));
         });
         section("freecam", () -> {
             arena();
             on(Freecam::toggle);
             double z = me(p -> p.getZ()), start = game.computeOnClient(mc -> Freecam.z);
-            input.holdKeyFor(87, 20);
+            input.holdKeyFor(W, 20);
             game.waitTicks(3);
             double body = Math.abs(me(p -> p.getZ()) - z), cam = game.computeOnClient(mc -> Freecam.z) - start;
             check("Freecam flies while you stay", body < 0.01 && cam > 3, body + " / " + cam);
@@ -333,7 +334,7 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(20);
             double y = me(p -> p.getY());
             check("Fly lifts off at once", y > 100.2 && me(p -> p.getAbilities().flying), y);
-            input.holdKeyFor(32, 20);
+            input.holdKeyFor(SPACE, 20);
             double up = me(p -> p.getY());
             check("Fly goes up", up > y + 3, up);
             on(Fly::toggle);
@@ -350,13 +351,13 @@ public class PlayTest implements FabricClientGameTest {
     private int mineTime() {
         run("setblock 0 101 2 dirt");
         aim(0, 101, 2);
-        input.holdMouse(0);
+        input.holdMouse(LEFT);
         int t = 0;
         while (t < 100 && !airAt(0, 101, 2)) {
             game.waitTick();
             t++;
         }
-        input.releaseMouse(0);
+        input.releaseMouse(LEFT);
         game.waitTicks(10);
         return t;
     }

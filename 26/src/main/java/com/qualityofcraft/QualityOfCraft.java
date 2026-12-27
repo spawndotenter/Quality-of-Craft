@@ -1,5 +1,6 @@
 package com.qualityofcraft;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -31,34 +32,31 @@ public class QualityOfCraft implements ClientModInitializer {
     public void onInitializeClient() {
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("quality_of_craft", "main"));
-        // 96 = the ` / ~ key
         openKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.open", 96, category));
-        // 297 = F8
+                new KeyMapping("key.quality_of_craft.open", InputConstants.KEY_GRAVE, category));
         freecamKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.freecam", 297, category));
-        // 71 = G
+                new KeyMapping("key.quality_of_craft.freecam", InputConstants.KEY_F8, category));
         speedKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.speed", 71, category));
-        // -1 = no key until you pick one
+                new KeyMapping("key.quality_of_craft.speed", InputConstants.KEY_G, category));
+        int none = InputConstants.UNKNOWN.getValue(); // no key until you pick one
         autoStepKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.auto_step", -1, category));
+                new KeyMapping("key.quality_of_craft.auto_step", none, category));
         flyKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.fly", -1, category));
+                new KeyMapping("key.quality_of_craft.fly", none, category));
         jesusKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.jesus", -1, category));
+                new KeyMapping("key.quality_of_craft.jesus", none, category));
         noFallDamageKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.no_fall_damage", -1, category));
+                new KeyMapping("key.quality_of_craft.no_fall_damage", none, category));
         autoSwingKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.auto_swing", -1, category));
+                new KeyMapping("key.quality_of_craft.auto_swing", none, category));
         criticalKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.critical", -1, category));
+                new KeyMapping("key.quality_of_craft.critical", none, category));
         airJumpKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.air_jump", -1, category));
+                new KeyMapping("key.quality_of_craft.air_jump", none, category));
         speedMineKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.speed_mine", -1, category));
+                new KeyMapping("key.quality_of_craft.speed_mine", none, category));
         packetMineKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.quality_of_craft.packet_mine", -1, category));
+                new KeyMapping("key.quality_of_craft.packet_mine", none, category));
         Config.load();
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
         // Round button in the top right of the title screen and pause menu
