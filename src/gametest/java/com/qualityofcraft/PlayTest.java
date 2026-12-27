@@ -622,16 +622,12 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(1);
 
         clickMenu(133, 25);
-        for (int i = 0; i < 25; i++) {
+        for (int i = 0; i < 19; i++) {
             clickMenu(364, 25);
-            input.pressKey(ESC);
-            input.pressKey(ESC);
-            if (game.computeOnClient(mc -> !(mc.currentScreen instanceof MenuScreen))) { // no room, so Esc closed the menu
-                input.pressKey(MENU);
-                game.waitTicks(1);
-                break;
-            }
+            input.pressKey(ESC); // stop naming it
+            input.pressKey(ESC); // back to the list
         }
+        clickMenu(364, 25); // no room for another
         check("up to 20", game.computeOnClient(mc -> Profiles.all.size()) == 20, game.computeOnClient(mc -> Profiles.all.size()));
         input.scroll(20);
         game.waitTicks(1);
@@ -640,6 +636,7 @@ public class PlayTest implements FabricClientGameTest {
         check("they're still there after a restart", names.equals("PvP[MODULES, CONFIG, KEYBINDS]Profile 19"), names);
         clickMenu(200, 55);
         clickMenu(371, 201);
+        game.takeScreenshot("profile-delete");
         int asked = game.computeOnClient(mc -> Profiles.all.size());
         clickMenu(371, 201);
         check("deleting asks first", asked == 20 && game.computeOnClient(mc -> Profiles.all.size()) == 19
