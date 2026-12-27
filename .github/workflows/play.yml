@@ -13,10 +13,12 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        copy: [1, 2, 3, 4, 5, 6, 7, 8] # the test tool can hang on some machines, so any one of these passing will do
+      matrix: # the test tool can hang on some machines, so any one copy passing will do
+        copy: [1, 2]
         sodium: ['']
+        mc: ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
         include:
+          - { dir: '26', java: '25', gradle: '9.9.4' }
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
     name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }} ${{ matrix.copy }}
     steps:
@@ -28,7 +30,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri
       - if: matrix.sodium
         run: |
-          mkdir -p build/run/clientGameTest/mods; cd build/run/clientGameTest/mods
+          cd ${{ matrix.dir }}; mkdir -p build/run/clientGameTest/mods; cd build/run/clientGameTest/mods
           curl -fsSL -o sodium.jar "https://api.modrinth.com/maven/maven/modrinth/sodium/${{ matrix.sodium }}/sodium-${{ matrix.sodium }}.jar"; ls -la
       # The test tool sometimes hangs while creating the world, with or without this mod: only then, try again
       - name: PLAY

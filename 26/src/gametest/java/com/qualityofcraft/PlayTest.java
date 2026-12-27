@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 
 /** Plays through every module in the real game, in singleplayer and on a dedicated server. */
 public class PlayTest implements FabricClientGameTest {
@@ -34,7 +35,15 @@ public class PlayTest implements FabricClientGameTest {
         if (!ok) failures.add(where + name + " (" + detail + ")");
     }
 
+    // A commit message with "[play: hitboxes, menu]" runs only the sections whose names contain those words
+    private static final java.util.regex.Matcher ONLY = java.util.regex.Pattern.compile("\\[play: ([^\\]]+)]")
+            .matcher(String.valueOf(System.getenv("COMMIT")));
+    private static final String[] WANTED = ONLY.find() ? ONLY.group(1).split(", *") : new String[] {""};
+
     private void section(String name, Runnable test) {
+        boolean wanted = false;
+        for (String word : WANTED) wanted |= name.contains(word);
+        if (!wanted) return;
         try {
             test.run();
         } catch (Throwable e) {
@@ -52,6 +61,10 @@ public class PlayTest implements FabricClientGameTest {
         if (PacketMine.active) PacketMine.toggle();
         Speed.active = AutoStep.active = Jesus.active = NoFallDamage.active = false;
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
+        if (XRay.active) XRay.toggle();
+        Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
+        BlockEsp.active = Tracers.active = Esp.active = false;
+        Config.auraTargets = 1;
         Config.flyLegacy = false;
         Config.critChance = 100;
     }
@@ -104,7 +117,11 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private float pigDamage(Runnable hit) {
-        run("kill @e[type=pig]", "summon pig 0.5 100 2.3 {NoAI:1b,Silent:1b,Health:10f}");
+        return pigDamage(2.3, hit);
+    }
+
+    private float pigDamage(double z, Runnable hit) {
+        run("kill @e[type=pig]", "summon pig 0.5 100 " + z + " {NoAI:1b,Silent:1b,Health:10f}");
         look(0, 35);
         game.waitTicks(15);
         hit.run();
@@ -140,6 +157,61 @@ public class PlayTest implements FabricClientGameTest {
             server = world.getServer();
             game.waitTicks(60);
             modules(false);
+            newModules(false);
+            section("config tab", this::configTab);
+            section("limits", this::limits);
+            section("looks", this::looks);
+            section("fog", () -> { // under water, where fog is thickest
+                arena();
+                run("fill -8 100 -2 8 103 12 water", "effect give @a water_breathing infinite 0 true",
+                        "summon cow 2.5 100 12.0 {NoAI:1b,Silent:1b,NoGravity:1b}", "summon cow -1.5 100 4.0 {NoAI:1b,Silent:1b,NoGravity:1b}",
+                        "setblock 0 101 12 gold_block", "setblock 2 101 5 gold_block");
+                look(0, 0);
+                on(() -> {
+                    Esp.marks.load("minecraft:cow=FF5555");
+                    Tracers.marks.load("minecraft:cow=FFFF55");
+                    BlockEsp.marks.load("minecraft:gold_block=55FF55");
+                    Esp.toggle();
+                    Tracers.toggle();
+                    BlockEsp.toggle();
+                });
+                game.waitTicks(40);
+                game.takeScreenshot("fog");
+                on(() -> {
+                    Esp.marks.load("minecraft:player=FF5555");
+                    Tracers.marks.load("minecraft:player=FF5555");
+                    BlockEsp.marks.load("minecraft:deepslate_diamond_ore=55FFFF,minecraft:diamond_ore=55FFFF");
+                    Config.menuSize = 200;
+                });
+                game.waitTicks(3);
+                input.pressKey(MENU);
+                game.waitTicks(3);
+                game.takeScreenshot("size-200");
+                input.pressKey(MENU);
+                on(() -> Config.menuSize = Config.DEFAULT_SIZE);
+                check("done", true, "");
+            });
+            section("highlights", this::highlights);
+            section("kill aura and totem menu", () -> {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                input.scroll(20);
+                input.scroll(-12); // Kill Aura and Auto Totem share the second row now
+                game.waitTicks(1);
+                game.takeScreenshot("menu-end");
+                clickMenu(403, 68);
+                game.takeScreenshot("settings-aura");
+                clickMenu(340, 149);
+                game.takeScreenshot("aura-list");
+                input.pressKey(ESC);
+                input.pressKey(ESC);
+                game.waitTicks(1);
+                clickMenu(253, 68);
+                game.takeScreenshot("settings-totem");
+                input.pressKey(ESC);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+            });
             section("pause menu", this::pauseMenu);
         }
         where = "server: ";
@@ -153,6 +225,7 @@ public class PlayTest implements FabricClientGameTest {
             try (var connection = dedicated.connect()) {
                 game.waitTicks(60);
                 modules(true);
+                newModules(true);
                 section("fly is not kicked", () -> {
                     arena();
                     on(Fly::toggle);
@@ -354,6 +427,474 @@ public class PlayTest implements FabricClientGameTest {
             on(Fly::toggle);
             game.waitTicks(3);
             check("Fly turns off", !me(p -> p.getAbilities().flying), "");
+        });
+    }
+
+    private double typeSpeed(String number) {
+        clickMenu(344, 101);
+        input.typeChars(number);
+        game.waitTicks(1);
+        if (number.equals("250")) game.takeScreenshot("typing");
+        input.pressKey(GLFW.GLFW_KEY_ENTER);
+        game.waitTicks(1);
+        return game.computeOnClient(mc -> Config.moveSpeed);
+    }
+
+    /** Nothing to check, only pictures of the menu's colors. */
+    private void looks() {
+        on(() -> { Speed.active = Esp.active = Jesus.active = true; });
+        input.pressKey(G);
+        game.waitTicks(2);
+        input.pressKey(G);
+        game.waitTicks(2);
+        game.takeScreenshot("look-toast");
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(20);
+        game.waitTicks(1);
+        game.takeScreenshot("look-modules");
+        clickMenu(50, 47);
+        game.takeScreenshot("look-theme");
+        clickMenu(50, 75);
+        game.takeScreenshot("look-config");
+        clickMenu(50, 20);
+        input.scroll(-15);
+        game.waitTicks(1);
+        clickMenu(403, 32); // Kill Aura
+        game.takeScreenshot("look-settings");
+        clickMenu(340, 149);
+        game.takeScreenshot("look-list");
+        clickMenu(50, 47);
+        for (int hue : new int[] {215, 38, -1}) {
+            on(() -> { Config.themeGray = hue < 0; if (hue >= 0) Config.themeHue = hue; });
+            game.waitTicks(1);
+            game.takeScreenshot("look-hue" + hue);
+        }
+        clickMenu(230, 225);
+        on(() -> { Config.themeGray = false; Config.themeHue = Theme.PINK_HUE; });
+        game.waitTicks(1);
+        game.takeScreenshot("look-legacy");
+        check("legacy menu", game.computeOnClient(mc -> Config.legacyMenu), "");
+        clickMenu(230, 225);
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
+    private void highlights() {
+        arena();
+        run("fill -7 100 5 7 107 9 stone", "setblock -3 102 7 diamond_ore", "setblock -4 104 7 deepslate_diamond_ore",
+                "setblock 3 102 7 chest", "summon cow 0.5 100 11.0 {NoAI:1b,Silent:1b}",
+                "summon husk 4.5 100 11.0 {NoAI:1b,Silent:1b}", "summon cow 2.5 100 -5.0 {NoAI:1b,Silent:1b}");
+        look(0, -5);
+        on(() -> {
+            BlockEsp.marks.load("minecraft:diamond_ore=55FFFF+,minecraft:deepslate_diamond_ore=5588FF,minecraft:chest=FFAA33");
+            Esp.marks.load("minecraft:cow=55FF55,minecraft:husk=FF5555");
+            Tracers.marks.load("minecraft:cow=FFFF55,minecraft:husk=FF55CC");
+            BlockEsp.toggle();
+            Esp.toggle();
+            Tracers.toggle();
+        });
+        game.waitTicks(60);
+        int blocks = game.computeOnClient(mc -> BlockEsp.shown.size());
+        game.takeScreenshot("highlights");
+        run("setblock 3 102 7 stone", "setblock 2 105 5 diamond_ore", "setblock 1 105 5 diamond_ore");
+        game.waitTicks(60);
+        int after = game.computeOnClient(mc -> BlockEsp.shown.size());
+        check("Block ESP finds blocks and keeps up", blocks == 3 && after == 4, blocks + " -> " + after);
+        on(() -> { Esp.toggle(); Tracers.toggle(); BlockEsp.marks.add("minecraft:stone"); });
+        long start = System.nanoTime();
+        game.waitTicks(100);
+        check("lots of blocks stay fast", game.computeOnClient(mc -> BlockEsp.shown.size()) == 1000,
+                game.computeOnClient(mc -> BlockEsp.shown.size()) + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        on(() -> { BlockEsp.marks.load("minecraft:diamond_ore=55FFFF+"); BlockEsp.toggle(); });
+
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(-20);
+        game.waitTicks(1);
+        clickMenu(253, 32); // the last module, alone on the top row
+        game.takeScreenshot("settings-esp");
+        clickMenu(133, 25);
+        input.scroll(2); // Block ESP is one row up
+        game.waitTicks(1);
+        clickMenu(253, 32);
+        clickMenu(340, 101);
+        game.takeScreenshot("block-list");
+        input.typeChars("gold ore");
+        game.waitTicks(1);
+        clickMenu(180, 73);
+        game.takeScreenshot("block-search");
+        clickMenu(257, 73); // its color
+        clickMenu(272, 74); // the fifth swatch
+        clickMenu(364, 133);
+        game.takeScreenshot("block-color");
+        check("picking a block, its color and tracer", game.computeOnClient(mc -> BlockEsp.marks.save())
+                .contains("gold_ore=55FFFF+"), game.computeOnClient(mc -> BlockEsp.marks.save()));
+        on(() -> {
+            BlockEsp.marks.load("minecraft:deepslate_diamond_ore=55FFFF,minecraft:diamond_ore=55FFFF");
+            Esp.marks.load("minecraft:player=FF5555");
+            Tracers.marks.load("minecraft:player=FF5555");
+            Config.save();
+        });
+        for (int i = 0; i < 4; i++) {
+            input.pressKey(ESC);
+            game.waitTicks(1);
+        }
+    }
+
+    private void limits() {
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(20);
+        game.waitTicks(1);
+        clickMenu(403, 32); // Speed's settings
+        double limited = typeSpeed("250"), exact = typeSpeed("7.25");
+        clickMenu(389, 101);
+        double stepped = game.computeOnClient(mc -> Config.moveSpeed);
+        clickMenu(50, 75);
+        clickMenu(364, 213);
+        game.takeScreenshot("no-limits");
+        clickMenu(50, 20);
+        clickMenu(403, 32);
+        double free = typeSpeed("250"), top = typeSpeed("99999");
+        clickMenu(50, 75);
+        clickMenu(364, 213);
+        double back = game.computeOnClient(mc -> Config.moveSpeed);
+        check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
+                limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
+        on(() -> { Config.moveSpeed = 6.5; Config.save(); });
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
+    private long now; // what the menu's animations think the time is, in ms
+
+    private void shot(String name, long ms) {
+        on(() -> now = ms);
+        game.waitTicks(2);
+        game.takeScreenshot(name);
+    }
+
+    private void configTab() {
+        run("fill -6 100 6 6 106 6 bricks");
+        look(0, -5);
+        on(() -> MenuAnimation.clock = () -> now);
+        input.pressKey(MENU);
+        game.waitTicks(3);
+        clickMenu(50, 75);
+        game.takeScreenshot("config-tab");
+        clickMenu(371, 45); // open: Zoom
+        on(() -> now += 5000);
+        game.waitTicks(1);
+        for (int i = 0; i < 3; i++) clickMenu(409, 21);
+        clickMenu(271, 99); // close: Fade, which plays once
+        on(() -> now += 250);
+        game.waitTicks(2);
+        game.takeScreenshot("config-preview");
+        on(() -> now += 5000);
+        game.waitTicks(2);
+        for (int i = 0; i < 2; i++) clickMenu(319, 75);
+        check("picking animations and times", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen
+                && Config.openAnimation.equals("zoom") && Config.openMs == 800
+                && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
+                game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
+        clickMenu(364, 131);
+        check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurriness() == 0), "");
+        game.takeScreenshot("config-no-blur");
+        clickMenu(364, 131);
+        clickMenu(271, 183);
+        for (int i = 0; i < 5; i++) clickMenu(409, 159);
+        check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
+                game.computeOnClient(mc -> Config.blurMs));
+        on(() -> now += 5000);
+        game.waitTicks(1);
+        game.takeScreenshot("config-all");
+        on(() -> {
+            Config.openAnimation = Config.closeAnimation = "zoom";
+            Config.openMs = Config.closeMs = Config.blurMs = 1;
+            Config.load();
+        });
+        check("settings are saved", game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation
+                + Config.closeMs + "/" + Config.blurMs).equals("zoom800fade300/1000"), "");
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        on(() -> now += 5000);
+        game.waitTicks(3);
+        for (String in : MenuAnimation.NAMES) {
+            for (String out : MenuAnimation.NAMES) {
+                on(() -> {
+                    Config.openAnimation = in;
+                    Config.closeAnimation = out;
+                    Config.openMs = 1000;
+                    Config.closeMs = 2000;
+                    now = 10000;
+                });
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                if (out.equals("fade")) shot("open-" + in, 10200);
+                shot("done", 11100);
+                int blur = game.computeOnClient(mc -> mc.options.getMenuBackgroundBlurriness());
+                input.pressKey(ESC);
+                game.waitTicks(2);
+                if (in.equals("fade")) shot("close-" + out, 12600);
+                on(() -> now = 13000); // 1.9 of 2 seconds
+                game.waitTicks(3);
+                boolean still = game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen);
+                on(() -> now = 13200);
+                game.waitTicks(3);
+                boolean closed = game.computeOnClient(mc -> ScreenAccess.get(mc) == null);
+                check("opens with " + in + ", closes with " + out, blur == 5 && still != out.equals("instant") && closed,
+                        blur + " " + still + " " + closed);
+            }
+        }
+        on(() -> {
+            MenuAnimation.clock = () -> System.nanoTime() / 1_000_000;
+            Config.openAnimation = Config.closeAnimation = "instant";
+            Config.openMs = Config.closeMs = Config.blurMs = 500;
+            Config.blurFade = false;
+        });
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
+    private void aimAt(double x, double y, double z) {
+        double dx = x - me(p -> p.getX()), dy = y - me(p -> p.getEyeY()), dz = z - me(p -> p.getZ());
+        look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+    }
+
+    private boolean digs(int z) {
+        run("setblock 0 102 " + z + " dirt");
+        aimAt(0.5, 102.5, z + 0.5);
+        input.holdMouseFor(LEFT, 40);
+        game.waitTicks(10);
+        boolean gone = airAt(0, 102, z);
+        run("setblock 0 102 " + z + " air");
+        return gone;
+    }
+
+    private void totemStart() {
+        run("tp @a 0.5 100 0.5");
+        arena();
+        run("effect clear @a", "item replace entity @a weapon.offhand with torch 5", "item replace entity @a weapon.mainhand with iron_sword",
+                "item replace entity @a inventory.4 with totem_of_undying", "item replace entity @a inventory.9 with totem_of_undying");
+    }
+
+    private String hands() {
+        return serverMe(p -> p.getMainHandItem().getItem() + " " + p.getOffhandItem().getItem()).replace("minecraft:", "");
+    }
+
+    /** The kinds of mob that have lost health, in order. */
+    private String hurt() {
+        return server.computeOnServer(s -> {
+            List<String> names = new ArrayList<>();
+            for (LivingEntity e : s.overworld().getEntitiesOfClass(LivingEntity.class, new AABB(-12, 95, -12, 12, 105, 12),
+                    e -> !(e instanceof ServerPlayer) && e.getHealth() < e.getMaxHealth())) {
+                names.add(Hitboxes.id(e.getType()).replace("minecraft:", ""));
+            }
+            java.util.Collections.sort(names);
+            return String.join(" ", names);
+        });
+    }
+
+    private boolean aimingAtPig() {
+        return game.computeOnClient(mc -> mc.hitResult instanceof EntityHitResult hit
+                && Hitboxes.id(hit.getEntity().getType()).equals("minecraft:pig"));
+    }
+
+    /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
+    private void clickMenu(double x, double y) {
+        double[] at = game.computeOnClient(mc -> {
+            double w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            double scale = Math.min(Config.menuSize / 100.0, Math.min((w - 44) / 440, (h - 32) / 250));
+            return new double[] {(w - 440 * scale) / 2 + x * scale, (h - 250 * scale) / 2 + y * scale};
+        });
+        clickGui(at[0], at[1]);
+        game.waitTicks(2);
+    }
+
+    private void newModules(boolean dedicated) {
+        section("x-ray", () -> {
+            arena();
+            run("fill -7 100 6 7 108 12 stone", "setblock 0 102 8 diamond_ore", "setblock 2 103 9 iron_ore",
+                    "setblock -2 104 9 deepslate_gold_ore", "fill -5 101 8 -4 101 9 lava", "fill 4 101 8 5 101 9 water",
+                    "setblock 0 105 9 chest", "effect give @a fire_resistance infinite 0 true");
+            look(0, -5);
+            game.waitTicks(20);
+            if (!dedicated) game.takeScreenshot("xray-off");
+            input.pressKey(InputConstants.KEY_X);
+            game.waitTicks(60);
+            check("X turns X-Ray on", game.computeOnClient(mc -> XRay.active), "");
+            if (dedicated) return;
+            game.takeScreenshot("xray-on");
+            on(() -> { Config.xrayLiquids = false; XRay.rebuild(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-no-liquids");
+            on(() -> { Config.xrayLiquids = true; Config.xrayTransparency = 60; XRay.rebuild(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-60");
+            on(() -> { Config.xrayTransparency = 100; XRay.toggle(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-off-again");
+        });
+        section("reach", () -> {
+            arena();
+            Runnable hit = () -> {
+                aimAt(0.5, 100.45, 4.7);
+                input.pressMouse(LEFT);
+            };
+            float normal = pigDamage(4.7, hit);
+            boolean digsNormal = digs(5);
+            on(() -> Reach.active = true);
+            float far = pigDamage(4.7, hit);
+            check("Reach hits a pig 3.9 blocks away", normal == 0 && far > 0.9, normal + " -> " + far);
+            run("kill @e[type=pig]");
+            boolean digsFar = digs(5);
+            check("Reach mines 4.6 blocks away", !digsNormal && digsFar, digsNormal + " -> " + digsFar);
+            boolean further = digs(6);
+            check(dedicated ? "Reach stops where the server does" : "Reach mines 5.6 blocks away", further != dedicated, further);
+        });
+        section("hitboxes", () -> {
+            arena();
+            run("summon pig 0.5 100 3.0 {NoAI:1b,Silent:1b,Health:10f}");
+            aimAt(1.0, 100.6, 2.55); // just past the pig's side
+            boolean off = aimingAtPig();
+            on(() -> Hitboxes.active = true);
+            game.waitTicks(3);
+            boolean players = aimingAtPig();
+            on(() -> Hitboxes.targets.add("minecraft:pig"));
+            game.waitTicks(3);
+            boolean pig = aimingAtPig();
+            input.pressMouse(LEFT);
+            game.waitTicks(4);
+            float hp = server.computeOnServer(s -> s.overworld().getEntitiesOfClass(LivingEntity.class,
+                    new AABB(-5, 95, -5, 5, 105, 5), e -> !(e instanceof ServerPlayer)).get(0).getHealth());
+            on(() -> Hitboxes.targets.remove("minecraft:pig"));
+            check("Hitboxes only grows what you picked", !off && !players && pig, off + " " + players + " " + pig);
+            check("and that hit counts", hp < 10, hp);
+            run("kill @e[type=pig]", "summon pig 0.5 100 6.0 {NoAI:1b,Silent:1b,Health:10f}");
+            aimAt(2.0, 101, 2.5); // the pig is 5 blocks away and well to the side
+            boolean small = aimingAtPig();
+            on(() -> { Hitboxes.targets.add("minecraft:pig"); Setting.HITBOX_SCALE.set(10); });
+            game.waitTicks(3);
+            boolean big = aimingAtPig();
+            on(() -> { Hitboxes.targets.remove("minecraft:pig"); Config.hitboxScale = 1.25; });
+            check("Hitboxes at 10x", !small && big, small + " " + big);
+        });
+        section("auto totem", () -> {
+            totemStart();
+            on(() -> AutoTotem.active = true);
+            game.waitTicks(10);
+            String calm = hands();
+            run("damage @a[limit=1] 12");
+            game.waitTicks(15);
+            String low = hands();
+            run("damage @a[limit=1] 100");
+            game.waitTicks(25); // hurt again once the first hit's protection wears off
+            run("damage @a[limit=1] 100");
+            game.waitTicks(5);
+            check("Smart waits until you're low", calm.equals("iron_sword torch") && low.equals("iron_sword totem_of_undying"),
+                    calm + " / " + low);
+            check("Auto Totem saves you twice", serverMe(p -> p.isAlive()), health());
+
+            totemStart();
+            run("summon tnt 2.5 100 0.5 {fuse:200}");
+            game.waitTicks(10);
+            String tnt = hands();
+            totemStart();
+            run("tp @a 0.5 150 0.5");
+            for (int i = 0; i < 100 && me(p -> p.fallDistance) < 20; i++) game.waitTick();
+            game.waitTicks(4);
+            String falling = hands();
+            on(() -> Config.totemStrict = true);
+            totemStart();
+            game.waitTicks(10);
+            String strict = hands();
+            on(() -> { Config.totemStrict = false; AutoTotem.active = false; });
+            check("TNT, falling and Strict", (tnt + falling + strict).equals("iron_sword totem_of_undying".repeat(3)),
+                    tnt + " / " + falling + " / " + strict);
+            run("effect clear @a", "clear @a");
+        });
+        section("kill aura", () -> {
+            arena();
+            String quiet = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            run("summon husk 0.5 100 -1.5" + quiet, "summon husk 2.5 100 0.5" + quiet, "summon husk -5.5 100 0.5" + quiet,
+                    "summon cow 0.5 100 2.5 {NoAI:1b,Silent:1b}");
+            look(0, 0);
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> KillAura.active = false);
+            game.waitTicks(3);
+            String one = hurt();
+            on(() -> { Config.auraTargets = 2; });
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> { KillAura.active = false; KillAura.first.add("minecraft:cow"); Config.auraTargets = 1; });
+            game.waitTicks(3);
+            String two = hurt();
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> { KillAura.active = false; KillAura.first.remove("minecraft:cow"); });
+            game.waitTicks(3);
+            String cow = hurt();
+            check("Kill Aura hits one behind you", one.equals("husk"), one);
+            check("2 targets hits both in range", two.equals("husk husk"), two);
+            check("Target first goes first", cow.equals("cow husk husk"), cow);
+            arena();
+            on(() -> { KillAura.whitelist.add("minecraft:pig"); Critical.active = true; });
+            look(0, 0);
+            float crit = pigDamage(() -> {
+                on(() -> KillAura.active = true);
+                game.waitTicks(5);
+                on(() -> KillAura.active = false);
+            });
+            on(() -> { KillAura.whitelist.remove("minecraft:pig"); Critical.active = false; });
+            check("Kill Aura works with Critical", crit > 1.4 && crit < 1.6, crit);
+        });
+        if (dedicated) return;
+        section("new settings", () -> {
+            input.pressKey(MENU);
+            game.waitTicks(3);
+            input.scroll(-6);
+            game.waitTicks(2);
+            game.takeScreenshot("menu-new-modules");
+            int[][] gears = {{403, 104}, {253, 140}, {403, 140}}; // X-Ray, Reach, Hitboxes
+            for (int i = 0; i < 3; i++) {
+                clickMenu(gears[i][0], gears[i][1]);
+                game.takeScreenshot("settings-" + new String[] {"xray", "reach", "hitboxes"}[i]);
+                if (i == 0) {
+                    clickMenu(299, 101);
+                    check("X-Ray transparency button", game.computeOnClient(mc -> Config.xrayTransparency) == 90, "");
+                    clickMenu(389, 101);
+                }
+                if (i < 2) clickMenu(133, 25);
+            }
+            clickMenu(340, 125);
+            game.takeScreenshot("entity-list");
+            input.typeChars("zom");
+            game.waitTicks(2);
+            game.takeScreenshot("entity-search");
+            clickMenu(180, 73);
+            check("picking from the list", game.computeOnClient(mc -> Hitboxes.targets.size()) == 2,
+                    game.computeOnClient(mc -> Hitboxes.targets.toString()));
+            on(() -> Hitboxes.setTargets(List.of(Hitboxes.DEFAULT_TARGETS)));
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            check("menu closes again", game.computeOnClient(mc -> ScreenAccess.get(mc) == null), "");
         });
     }
 

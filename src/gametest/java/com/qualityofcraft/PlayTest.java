@@ -851,6 +851,16 @@ public class PlayTest implements FabricClientGameTest {
             check("Kill Aura hits one behind you", one.equals("husk"), one);
             check("2 targets hits both in range", two.equals("husk husk"), two);
             check("Target first goes first", cow.equals("cow husk husk"), cow);
+            arena();
+            on(() -> { KillAura.whitelist.add("minecraft:pig"); Critical.active = true; });
+            look(0, 0);
+            float crit = pigDamage(() -> {
+                on(() -> KillAura.active = true);
+                game.waitTicks(5);
+                on(() -> KillAura.active = false);
+            });
+            on(() -> { KillAura.whitelist.remove("minecraft:pig"); Critical.active = false; });
+            check("Kill Aura works with Critical", crit > 1.4 && crit < 1.6, crit);
         });
         if (dedicated) return;
         section("new settings", () -> {
