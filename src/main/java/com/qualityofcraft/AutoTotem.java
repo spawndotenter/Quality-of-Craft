@@ -46,7 +46,10 @@ public final class AutoTotem {
 
     public static void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
-        if (!active || player == null || !player.isAlive() || player.isSpectator()) return;
+        if (!active || player == null || !player.isAlive() || player.isSpectator()) {
+            had = used = false; // forget what was there before
+            return;
+        }
         boolean has = player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
         if (had && !has) {
             waited = 0; // the delay starts again
