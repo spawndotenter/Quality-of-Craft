@@ -98,7 +98,7 @@ public final class Critical {
         if (hop > 0) return true; // already on its way
         if (!forAura && !(client.hitResult instanceof EntityHitResult) || !shouldSendCrit(client)) return false;
         aura = forAura;
-        hop = 2;
+        hop = forAura ? 3 : 2; // Kill Aura acts after this tick's position went out, so its hop starts a tick later
         Nudge.next(client.player.getY() + 0.0625);
         return true;
     }
@@ -113,7 +113,7 @@ public final class Critical {
             return false;
         }
         if (--hop > 0) {
-            if (player.onGround()) Nudge.next(player.getY() + 0.00001);
+            if (hop == 1 && player.onGround()) Nudge.next(player.getY() + 0.00001);
             return false;
         }
         return landing = true;

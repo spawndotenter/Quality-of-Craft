@@ -63,7 +63,7 @@ public final class KillAura {
 
     /** The attack that had to wait for Critical's hop. */
     public static void strike(Minecraft client) {
-        attack(client, client.player, targets(client, client.player));
+        if (active) attack(client, client.player, targets(client, client.player));
     }
 
     private static List<Entity> targets(Minecraft client, LocalPlayer player) {
