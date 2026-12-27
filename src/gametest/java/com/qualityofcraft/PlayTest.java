@@ -397,6 +397,8 @@ public class PlayTest implements FabricClientGameTest {
         check("blur fade picked", game.computeOnClient(mc -> Config.blur && Config.blurFade), "");
         input.pressKey(MENU);
         game.waitTicks(2);
+        on(() -> now += 1000); // let it finish zooming out
+        game.waitTicks(3);
         for (String kind : MenuAnimation.NAMES) {
             on(() -> { Config.menuAnimation = kind; now = 10000; });
             input.pressKey(MENU);
