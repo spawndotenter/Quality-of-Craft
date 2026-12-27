@@ -54,31 +54,74 @@ public final class Critical {
      * not riding". So we also pause sprint for a moment.
      */
     public static void beforeAttack(Minecraft client) {
+        if (Moves.ONE_PER_TICK) {
+            if (landing) pauseSprint(client.player);
+            return;
+        }
         if (!shouldSendCrit(client)) return;
         LocalPlayer player = client.player;
         ClientPacketListener handler = player.connection;
-        boolean sprinting = player.isSprinting();
-        if (sprinting) handler.send(
-                new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+        pauseSprint(player);
         // Tiny hop: up then settle, both airborne. The attack packet that follows is seen as a crit.
         handler.send(new ServerboundMovePlayerPacket.Pos(
                 player.getX(), player.getY() + 0.0625, player.getZ(), false, false));
         handler.send(new ServerboundMovePlayerPacket.Pos(
                 player.getX(), player.getY() + 0.00001, player.getZ(), false, false));
         sentPacket = true;
-        wasSprinting = sprinting;
+    }
+
+    private static void pauseSprint(LocalPlayer player) {
+        wasSprinting = player.isSprinting();
+        if (wasSprinting) player.connection.send(
+                new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+    }
+
+    private static int hop;         // ticks left before a held-back hit lands
+    private static boolean landing; // set while that hit is being made
+
+    /**
+     * Newer servers take one position a tick, so the hop needs two of them: up, then down.
+     * Your hit waits for it, a tenth of a second. Returns true if this click should wait.
+     */
+    public static boolean holdBack(Minecraft client) {
+        if (!Moves.ONE_PER_TICK || landing) return false;
+        if (hop > 0) return true; // already on its way
+        if (!shouldSendCrit(client)) return false;
+        hop = 2;
+        Nudge.next(client.player.getY() + 0.0625);
+        return true;
+    }
+
+    /** Runs every tick before clicks are handled. True when the held-back hit should land now. */
+    public static boolean ready(Minecraft client) {
+        if (hop == 0) return false;
+        LocalPlayer player = client.player;
+        if (player == null) {
+            hop = 0;
+            Nudge.clear();
+            return false;
+        }
+        if (--hop > 0) {
+            if (player.onGround()) Nudge.next(player.getY() + 0.00001);
+            return false;
+        }
+        return landing = true;
+    }
+
+    public static void landed() {
+        landing = false;
     }
 
     private static boolean wasSprinting;
 
     public static void afterAttack(Minecraft client) {
-        if (!sentPacket) return;
+        if (!sentPacket && !landing) return;
         sentPacket = false;
         LocalPlayer player = client.player;
         if (player == null) return;
         ClientPacketListener handler = player.connection;
         // Settle back to the real position, so the server's next move check lines up
-        handler.send(new ServerboundMovePlayerPacket.Pos(
+        if (!landing) handler.send(new ServerboundMovePlayerPacket.Pos(
                 player.getX(), player.getY(), player.getZ(),
                 player.onGround(), player.horizontalCollision));
         if (wasSprinting) handler.send(
@@ -86,7 +129,7 @@ public final class Critical {
     }
 
     private static boolean shouldSendCrit(Minecraft client) {
-        if (!active) return false;
+        if (!active || Freecam.active) return false;
         LocalPlayer player = client.player;
         if (player == null || player.isSpectator()) return false;
         if (client.isLocalServer()) return false; // singleplayer uses the forced path

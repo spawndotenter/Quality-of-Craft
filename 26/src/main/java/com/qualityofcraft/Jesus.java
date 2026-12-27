@@ -3,6 +3,7 @@ package com.qualityofcraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -41,6 +42,8 @@ public final class Jesus {
         Entity entity = ((EntityCollisionContext) context).getEntity();
         if (entity == null || !isYou(entity) || entity.isShiftKeyDown()) return null;
         double height = fluid.getHeight(world, pos);
+        // Servers burn you for touching lava's surface, so stand just above it
+        if (fluid.is(FluidTags.LAVA)) height = Math.min(1, height + 0.02);
         if (entity.getY() < pos.getY() + height - 1.0e-5) return null; // already below it
         return Shapes.box(0, 0, 0, 1, height, 1);
     }

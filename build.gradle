@@ -16,3 +16,14 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
 }
+
+// Plays the mod in the real game: gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'quality_of_craft_test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}

@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.qualityofcraft.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["BlockStateMixin", "CameraMixin", "EntityMixin", "LivingEntityMixin", "MinecraftMixin", "PlayerMixin", "MovePlayerPacketMixin"],
+  "client": ["BlockStateMixin", "CameraMixin", "EntityMixin", "LocalPlayerMixin", "LivingEntityMixin", "MinecraftMixin", "PlayerMixin", "MovePlayerPacketMixin"],
   "injectors": { "defaultRequire": 1 }
 }

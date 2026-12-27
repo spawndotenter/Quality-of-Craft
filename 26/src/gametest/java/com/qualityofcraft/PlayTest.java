@@ -236,6 +236,8 @@ public class PlayTest implements FabricClientGameTest {
                 double y = me(p -> p.getY());
                 check("stands on " + fluid, y > 99.8 && y < 100, y);
                 check("lands on " + fluid + " unhurt", hp >= 20, hp);
+                game.waitTicks(40);
+                check("stays on " + fluid + " unhurt", health() >= 20, health());
                 on(() -> Jesus.active = false);
                 run("fill -4 98 -4 4 99 4 stone");
             }
@@ -260,6 +262,10 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> Critical.active = true);
             float crit = pigDamage(() -> input.pressMouse(LEFT));
             check("Critical makes it 1.5x", crit > 1.4 && crit < 1.6, crit);
+            on(() -> AutoSwing.active = true);
+            float auto = pigDamage(() -> game.waitTicks(4));
+            check("Critical works with Auto Swing", auto > 1.4 && auto < 1.6, auto);
+            on(() -> AutoSwing.active = false);
         });
         section("auto swing", () -> {
             arena();

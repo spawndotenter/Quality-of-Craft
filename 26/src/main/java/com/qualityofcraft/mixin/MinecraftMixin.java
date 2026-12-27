@@ -17,6 +17,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MinecraftMixin {
     @Shadow protected abstract boolean startAttack();
 
+    /** A Critical hit that had to wait for its hop. */
+    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    private void qoc$heldBackHit(CallbackInfo ci) {
+        if (!Critical.ready((Minecraft) (Object) this)) return;
+        try {
+            startAttack();
+        } finally {
+            Critical.landed();
+        }
+    }
+
     /** Uses the game's own attack, exactly as if you had clicked. */
     @Inject(method = "handleKeybinds", at = @At("TAIL"))
     private void qoc$autoSwing(CallbackInfo ci) {
@@ -39,6 +50,8 @@ public abstract class MinecraftMixin {
             cir.setReturnValue(false);
         } else if (PacketMine.onAttack((Minecraft) (Object) this)) {
             cir.setReturnValue(true);
+        } else if (Critical.holdBack((Minecraft) (Object) this)) {
+            cir.setReturnValue(false);
         }
     }
 
