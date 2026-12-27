@@ -31,6 +31,8 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding xrayKey;
     public static KeyBinding reachKey;
     public static KeyBinding hitboxesKey;
+    public static KeyBinding autoTotemKey;
+    public static KeyBinding killAuraKey;
 
     @Override
     public void onInitializeClient() {
@@ -71,6 +73,10 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.reach", -1, category));
         hitboxesKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.hitboxes", -1, category));
+        autoTotemKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.auto_totem", -1, category));
+        killAuraKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.kill_aura", -1, category));
         Config.load();
         XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
@@ -88,6 +94,8 @@ public class QualityOfCraft implements ClientModInitializer {
             Fly.tick(client);
             AirJump.tick(client);
             PacketMine.tick(client);
+            AutoTotem.tick(client);
+            KillAura.tick(client);
             onKey(client, autoStepKey, "Auto Step", AutoStep::toggle, () -> AutoStep.active);
             onKey(client, jesusKey, "Jesus", Jesus::toggle, () -> Jesus.active);
             onKey(client, noFallDamageKey, "No Fall Damage", NoFallDamage::toggle, () -> NoFallDamage.active);
@@ -99,6 +107,8 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, xrayKey, "X-Ray", XRay::toggle, () -> XRay.active);
             onKey(client, reachKey, "Reach", Reach::toggle, () -> Reach.active);
             onKey(client, hitboxesKey, "Hitboxes", Hitboxes::toggle, () -> Hitboxes.active);
+            onKey(client, autoTotemKey, "Auto Totem", AutoTotem::toggle, () -> AutoTotem.active);
+            onKey(client, killAuraKey, "Kill Aura", KillAura::toggle, () -> KillAura.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);

@@ -22,6 +22,7 @@ public final class Config {
     public static double entityReach = 1;      // extra blocks
     public static double blockReach = 2;
     public static double hitboxScale = 1.25;
+    public static int auraTargets = 1; // attacked at once
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
@@ -59,7 +60,14 @@ public final class Config {
             entityReach = Double.parseDouble(p.getProperty("reach.entity", "1"));
             blockReach = Double.parseDouble(p.getProperty("reach.block", "2"));
             hitboxScale = Double.parseDouble(p.getProperty("hitboxes.scale", "1.25"));
+            auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
             Setting.limitAll();
+            if (p.containsKey("killAura.first")) {
+                Hitboxes.fill(KillAura.first, java.util.Arrays.asList(p.getProperty("killAura.first").split(",")));
+            }
+            if (p.containsKey("killAura.whitelist")) {
+                Hitboxes.fill(KillAura.whitelist, java.util.Arrays.asList(p.getProperty("killAura.whitelist").split(",")));
+            }
             Hitboxes.setTargets(java.util.Arrays.asList(
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
@@ -102,6 +110,9 @@ public final class Config {
         p.setProperty("reach.block", Double.toString(blockReach));
         p.setProperty("hitboxes.scale", Double.toString(hitboxScale));
         p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
+        p.setProperty("killAura.targets", Integer.toString(auraTargets));
+        p.setProperty("killAura.first", String.join(",", KillAura.first));
+        p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
         p.setProperty("menu.open", openAnimation);

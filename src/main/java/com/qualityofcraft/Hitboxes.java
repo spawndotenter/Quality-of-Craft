@@ -26,8 +26,13 @@ public final class Hitboxes {
     }
 
     static void setTargets(Collection<String> ids) {
-        targets.clear();
-        for (String id : ids) if (!id.isBlank()) targets.add(id.trim());
+        fill(targets, ids);
+    }
+
+    /** Replaces what's picked in a list of entities. */
+    static void fill(Set<String> picked, Collection<String> ids) {
+        picked.clear();
+        for (String id : ids) if (!id.isBlank()) picked.add(id.trim());
     }
 
     /** The most that any picked kind grows by, on each side. */

@@ -14,5 +14,7 @@
   "key.category.quality_of_craft.main": "Quality of Craft",
   "key.quality_of_craft.xray": "X-Ray",
   "key.quality_of_craft.reach": "Reach",
-  "key.quality_of_craft.hitboxes": "Hitboxes"
+  "key.quality_of_craft.hitboxes": "Hitboxes",
+  "key.quality_of_craft.auto_totem": "Auto Totem",
+  "key.quality_of_craft.kill_aura": "Kill Aura"
 }

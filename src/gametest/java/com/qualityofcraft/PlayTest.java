@@ -63,7 +63,8 @@ public class PlayTest implements FabricClientGameTest {
         Speed.active = AutoStep.active = Jesus.active = NoFallDamage.active = false;
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
         if (XRay.active) XRay.toggle();
-        Reach.active = Hitboxes.active = false;
+        Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
+        Config.auraTargets = 1;
         Config.flyLegacy = false;
         Config.critChance = 100;
     }
@@ -159,6 +160,21 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("kill aura menu", () -> {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                input.scroll(-20);
+                game.waitTicks(1);
+                game.takeScreenshot("menu-end");
+                clickMenu(403, 32); // the last row is at the top when scrolled all the way
+                game.takeScreenshot("settings-aura");
+                clickMenu(340, 149);
+                game.takeScreenshot("aura-list");
+                input.pressKey(ESC);
+                input.pressKey(ESC);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+            });
             section("pause menu", this::pauseMenu);
         }
         where = "server: ";
@@ -522,6 +538,19 @@ public class PlayTest implements FabricClientGameTest {
         return gone;
     }
 
+    /** The kinds of mob that have lost health, in order. */
+    private String hurt() {
+        return server.computeOnServer(s -> {
+            List<String> names = new ArrayList<>();
+            for (LivingEntity e : s.getOverworld().getEntitiesByClass(LivingEntity.class, new Box(-12, 95, -12, 12, 105, 12),
+                    e -> !(e instanceof ServerPlayerEntity) && e.getHealth() < e.getMaxHealth())) {
+                names.add(EntityType.getId(e.getType()).getPath());
+            }
+            java.util.Collections.sort(names);
+            return String.join(" ", names);
+        });
+    }
+
     private boolean aimingAtPig() {
         return game.computeOnClient(mc -> mc.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity().getType() == EntityType.PIG);
@@ -605,6 +634,48 @@ public class PlayTest implements FabricClientGameTest {
             boolean big = aimingAtPig();
             on(() -> { Hitboxes.targets.remove("minecraft:pig"); Config.hitboxScale = 1.25; });
             check("Hitboxes at 10x", !small && big, small + " " + big);
+        });
+        section("auto totem", () -> {
+            arena();
+            run("give @a totem_of_undying", "give @a totem_of_undying", "item replace entity @a weapon.offhand with torch 5");
+            on(() -> AutoTotem.active = true);
+            game.waitTicks(5);
+            run("damage @a[limit=1] 100");
+            game.waitTicks(25); // hurt again once the first hit's protection wears off
+            run("damage @a[limit=1] 100");
+            game.waitTicks(5);
+            boolean alive = serverMe(p -> p.isAlive());
+            check("Auto Totem saves you twice", alive, health());
+            run("effect clear @a");
+        });
+        section("kill aura", () -> {
+            arena();
+            String quiet = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            run("summon husk 0.5 100 -1.5" + quiet, "summon husk 2.5 100 0.5" + quiet, "summon husk -5.5 100 0.5" + quiet,
+                    "summon cow 0.5 100 2.5 {NoAI:1b,Silent:1b}");
+            look(0, 0);
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> KillAura.active = false);
+            game.waitTicks(3);
+            String one = hurt();
+            on(() -> { Config.auraTargets = 2; });
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> { KillAura.active = false; KillAura.first.add("minecraft:cow"); Config.auraTargets = 1; });
+            game.waitTicks(3);
+            String two = hurt();
+            game.waitTicks(15);
+            on(() -> KillAura.active = true);
+            game.waitTicks(3);
+            on(() -> { KillAura.active = false; KillAura.first.remove("minecraft:cow"); });
+            game.waitTicks(3);
+            String cow = hurt();
+            check("Kill Aura hits one behind you", one.equals("husk"), one);
+            check("2 targets hits both in range", two.equals("husk husk"), two);
+            check("Target first goes first", cow.equals("cow husk husk"), cow);
         });
         if (dedicated) return;
         section("new settings", () -> {

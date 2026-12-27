@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.entity.EntityType;
@@ -39,11 +40,11 @@ public class MenuScreen extends Screen {
     private static final String[] MODULES = {"FREECAM", "SPEED", "AUTO STEP", "FLY", "JESUS", "NO FALL DAMAGE",
         "AUTO SWING", "CRITICAL",
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
-        "X-RAY", "REACH", "HITBOXES"};
+        "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
-            XRAY = 11, REACH = 12, HITBOXES = 13;
+            XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15;
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
@@ -71,6 +72,7 @@ public class MenuScreen extends Screen {
     // The entity list in the Hitboxes settings
     private static final int PICK_Y = 64, PICK_ROW = 20;
     private List<EntityType<?>> allEntities; // the ones you picked first, then by name
+    private Set<String> picked = Hitboxes.targets; // the list being changed
     private boolean picking, draggingPick;
     private String search = "";
     private float pickScroll;
@@ -235,7 +237,7 @@ public class MenuScreen extends Screen {
             List<EntityType<?>> list = new ArrayList<>();
             for (EntityType<?> type : Registries.ENTITY_TYPE) list.add(type);
             Comparator<EntityType<?>> byName = Comparator.comparing(type -> type.getName().getString());
-            list.sort(Comparator.comparing((EntityType<?> type) -> !Hitboxes.targets.contains(Hitboxes.id(type)))
+            list.sort(Comparator.comparing((EntityType<?> type) -> !picked.contains(Hitboxes.id(type)))
                     .thenComparing(byName));
             allEntities = list;
         }
@@ -293,7 +295,7 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < list.size(); i++) {
             int x = cellX(i), y = pickY(i);
             if (y + PICK_ROW <= PICK_Y || y >= H - 10) continue;
-            boolean on = Hitboxes.targets.contains(Hitboxes.id(list.get(i)));
+            boolean on = picked.contains(Hitboxes.id(list.get(i)));
             box(ctx, x, y, CELL_W, PICK_ROW - 2,
                     Theme.color(inside && inside(mx, my, x, y, CELL_W, PICK_ROW - 2) ? 0xFF3A1F3C : 0xFF2F1931));
             box(ctx, x + 4, y + 4, 10, 10, on ? WHITE : muted());
@@ -308,10 +310,10 @@ public class MenuScreen extends Screen {
         if (inside(mx, my, 124, 16, 18, 18)) {
             openPicker(false);
         } else if (inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
-            for (EntityType<?> type : list) Hitboxes.targets.add(Hitboxes.id(type));
+            for (EntityType<?> type : list) picked.add(Hitboxes.id(type));
             Config.save();
         } else if (inside(mx, my, 362, 16, 56, 18)) {
-            for (EntityType<?> type : list) Hitboxes.targets.remove(Hitboxes.id(type));
+            for (EntityType<?> type : list) picked.remove(Hitboxes.id(type));
             Config.save();
         } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
             draggingPick = true;
@@ -320,19 +322,32 @@ public class MenuScreen extends Screen {
             for (int i = 0; i < list.size(); i++) {
                 if (!inside(mx, my, cellX(i), pickY(i), CELL_W, PICK_ROW - 2)) continue;
                 String id = Hitboxes.id(list.get(i));
-                if (!Hitboxes.targets.remove(id)) Hitboxes.targets.add(id);
+                if (!picked.remove(id)) picked.add(id);
                 Config.save();
                 return;
             }
         }
     }
 
-    private static String targetsLabel() {
-        int count = Hitboxes.targets.size();
+    /** A row with a button that opens a list of entities to pick from. */
+    private void entityRow(DrawContext ctx, String label, Set<String> chosen, int y, int mx, int my) {
+        textFit(ctx, label, 126, y + 5, 1f, 150, WHITE);
+        button(ctx, "", 290, y, 108, mx, my);
+        textFit(ctx, summary(chosen), 296, y + 5, 1f, 84, WHITE);
+        for (int i = 0; i < 4; i++) fill(ctx, 384 + i, y + 7 + i, 391 - i, y + 8 + i, pink()); // down arrow
+    }
+
+    private void pick(Set<String> chosen) {
+        picked = chosen;
+        openPicker(true);
+    }
+
+    private static String summary(Set<String> chosen) {
+        int count = chosen.size();
         if (count == 0) return "None";
         if (count > 1) return count + " kinds";
         for (EntityType<?> type : Registries.ENTITY_TYPE) {
-            if (Hitboxes.targets.contains(Hitboxes.id(type))) {
+            if (chosen.contains(Hitboxes.id(type))) {
                 return type == EntityType.PLAYER ? "Players" : type.getName().getString();
             }
         }
@@ -648,6 +663,8 @@ public class MenuScreen extends Screen {
             case XRAY: return XRay.active;
             case REACH: return Reach.active;
             case HITBOXES: return Hitboxes.active;
+            case AUTO_TOTEM: return AutoTotem.active;
+            case KILL_AURA: return KillAura.active;
             default: return Fly.active;
         }
     }
@@ -667,6 +684,8 @@ public class MenuScreen extends Screen {
             case XRAY: XRay.toggle(); break;
             case REACH: Reach.toggle(); break;
             case HITBOXES: Hitboxes.toggle(); break;
+            case AUTO_TOTEM: AutoTotem.toggle(); break;
+            case KILL_AURA: KillAura.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -686,6 +705,8 @@ public class MenuScreen extends Screen {
             case XRAY: return QualityOfCraft.xrayKey;
             case REACH: return QualityOfCraft.reachKey;
             case HITBOXES: return QualityOfCraft.hitboxesKey;
+            case AUTO_TOTEM: return QualityOfCraft.autoTotemKey;
+            case KILL_AURA: return QualityOfCraft.killAuraKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -735,10 +756,15 @@ public class MenuScreen extends Screen {
         } else if (module == HITBOXES) {
             description(ctx, "Your aim still counts a little outside",
                     "the entities you pick, as if they", "were bigger.");
-            textFit(ctx, "Entity whitelist", 126, 121, 1f, 150, WHITE);
-            button(ctx, "", 290, 116, 108, mx, my);
-            textFit(ctx, targetsLabel(), 296, 121, 1f, 84, WHITE);
-            for (int i = 0; i < 4; i++) fill(ctx, 384 + i, 123 + i, 391 - i, 124 + i, pink()); // down arrow
+            entityRow(ctx, "Entity whitelist", Hitboxes.targets, 116, mx, my);
+        } else if (module == AUTO_TOTEM) {
+            description(ctx, "Keeps a totem in your offhand, so it",
+                    "saves you when you would die. Swaps the", "next one in when it's used up.");
+        } else if (module == KILL_AURA) {
+            description(ctx, "Attacks everything on your lists that's in",
+                    "range, all around you, each time your", "weapon is charged. Skips your own pets.");
+            entityRow(ctx, "Target first", KillAura.first, 116, mx, my);
+            entityRow(ctx, "Entity whitelist", KillAura.whitelist, 140, mx, my);
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -788,6 +814,7 @@ public class MenuScreen extends Screen {
             case XRAY: return new Setting[] {Setting.XRAY_TRANSPARENCY};
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
+            case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
             default: return new Setting[0];
         }
     }
@@ -855,7 +882,11 @@ public class MenuScreen extends Screen {
             Config.save();
             if (XRay.active) XRay.rebuild();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
-            openPicker(true);
+            pick(Hitboxes.targets);
+        } else if (module == KILL_AURA && inside(mx, my, 290, 116, 108, 18)) {
+            pick(KillAura.first);
+        } else if (module == KILL_AURA && inside(mx, my, 290, 140, 108, 18)) {
+            pick(KillAura.whitelist);
         } else if (module == FLY && inside(mx, my, 290, 116, 108, 18)) {
             Config.flyInstant = !Config.flyInstant;
             Fly.restart();
@@ -869,9 +900,9 @@ public class MenuScreen extends Screen {
         }
     }
 
-    /** Fly has an extra row, so its keybind sits lower. */
+    /** These have an extra row, so their keybind sits lower. */
     private int keyY() {
-        return module == FLY ? 170 : 145;
+        return module == FLY || module == KILL_AURA ? 170 : 145;
     }
 
     private void bind(KeyInput key) {

@@ -54,7 +54,12 @@ public final class Critical {
      * not riding". So we also pause sprint for a moment.
      */
     public static void beforeAttack(MinecraftClient client) {
-        if (!shouldSendCrit(client)) return;
+        beforeAttack(client, client.crosshairTarget instanceof EntityHitResult);
+    }
+
+    /** The same, for an attack that may not be where you're aiming. */
+    static void beforeAttack(MinecraftClient client, boolean hits) {
+        if (!hits || !shouldSendCrit(client)) return;
         ClientPlayerEntity player = client.player;
         ClientPlayNetworkHandler handler = player.networkHandler;
         boolean sprinting = player.isSprinting();
@@ -90,7 +95,6 @@ public final class Critical {
         ClientPlayerEntity player = client.player;
         if (player == null || player.isSpectator()) return false;
         if (client.isInSingleplayer()) return false; // singleplayer uses the forced path
-        if (!(client.crosshairTarget instanceof EntityHitResult)) return false;
         // Server would reject anyway
         if (!player.isOnGround()) return false; // already airborne; vanilla crit may already apply
         if (player.isTouchingWater() || player.isInLava()) return false;

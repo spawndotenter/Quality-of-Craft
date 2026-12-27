@@ -15,7 +15,8 @@ enum Setting {
             () -> Config.xrayTransparency, v -> Config.xrayTransparency = (int) v),
     ENTITY_REACH("Entity reach", 0, 10, 0.5, false, "+", "", () -> Config.entityReach, v -> Config.entityReach = v),
     BLOCK_REACH("Block reach", 0, 10, 0.5, false, "+", "", () -> Config.blockReach, v -> Config.blockReach = v),
-    HITBOX_SCALE("Size", 1, 10, 0.25, false, "", "x", () -> Config.hitboxScale, v -> Config.hitboxScale = v);
+    HITBOX_SCALE("Size", 1, 10, 0.25, false, "", "x", () -> Config.hitboxScale, v -> Config.hitboxScale = v),
+    AURA_TARGETS("Targets", 1, 5, 1, true, "", "", () -> Config.auraTargets, v -> Config.auraTargets = (int) v);
 
     // "No limits" stops here: beyond it the game freezes while it searches all those blocks
     private static final double NO_LIMIT = 1000;

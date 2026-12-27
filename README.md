@@ -1,4 +1,4 @@
-# Quality of Craft 1.1.3 Pre-Release (Fabric, Minecraft 1.21.11)
+# Quality of Craft 1.2.0 Pre-Release (Fabric, Minecraft 1.21.11)
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.
@@ -14,6 +14,6 @@ Uses Yarn names. Code is in `src/main/java/com/qualityofcraft/`:
 - `Speed.java` the Speed module
 - `AutoStep.java`, `Fly.java`, `Jesus.java`, `NoFallDamage.java`, `AutoSwing.java`, `Critical.java`,
   `AirJump.java`, `SpeedMine.java`, `PacketMine.java`,
-  `XRay.java`, `Reach.java` and `Hitboxes.java`, the other modules
+  `XRay.java`, `Reach.java`, `Hitboxes.java`, `AutoTotem.java` and `KillAura.java`, the other modules
 - `Config.java` saved settings, and `Setting.java` their limits
 - `mixin/` hooks for the camera, mouse look and blocking clicks
