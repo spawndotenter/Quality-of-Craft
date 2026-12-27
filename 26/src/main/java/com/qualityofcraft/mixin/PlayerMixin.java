@@ -1,6 +1,8 @@
 package com.qualityofcraft.mixin;
 
 import com.qualityofcraft.Critical;
+import com.qualityofcraft.Jesus;
+import com.qualityofcraft.Reach;
 import com.qualityofcraft.SpeedMine;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -13,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Hooks for the Critical module. */
+/** Hooks for Critical, Speed Mine and Reach. */
 @Mixin(Player.class)
 public abstract class PlayerMixin {
     @Inject(method = "attack", at = @At("HEAD"))
@@ -39,6 +41,16 @@ public abstract class PlayerMixin {
     @Inject(method = "getDestroySpeed", at = @At("RETURN"), cancellable = true)
     private void qoc$mineSpeed(BlockState state, CallbackInfoReturnable<Float> cir) {
         cir.setReturnValue(SpeedMine.speed((Player) (Object) this, cir.getReturnValue()));
+    }
+
+    @Inject(method = "blockInteractionRange", at = @At("RETURN"), cancellable = true)
+    private void qoc$blockReach(CallbackInfoReturnable<Double> cir) {
+        if (Reach.active && Jesus.isYou((Entity) (Object) this)) cir.setReturnValue(cir.getReturnValue() + Reach.blocks());
+    }
+
+    @Inject(method = "entityInteractionRange", at = @At("RETURN"), cancellable = true)
+    private void qoc$entityReach(CallbackInfoReturnable<Double> cir) {
+        if (Reach.active && Jesus.isYou((Entity) (Object) this)) cir.setReturnValue(cir.getReturnValue() + Reach.entities());
     }
 
     @ModifyVariable(method = "stabAttack", at = @At("HEAD"), argsOnly = true, require = 0)

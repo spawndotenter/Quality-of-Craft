@@ -38,7 +38,7 @@ public final class Config {
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
-    public static boolean legacyMenu; // the dark look from before 1.4.0
+    public static boolean legacyMenu; // the dark look of 1.0.0
     public static final String DEFAULT_FONT = "rounded";
     public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
     public static String font = DEFAULT_FONT;
@@ -86,7 +86,7 @@ public final class Config {
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
             flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
-            String both = p.getProperty("menu.animation", "instant"); // 1.1.1 had one setting for both ways
+            String both = p.getProperty("menu.animation", "instant"); // some pre-releases had one setting for both ways
             openAnimation = animation(p.getProperty("menu.open", both));
             closeAnimation = animation(p.getProperty("menu.close", both));
             openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));

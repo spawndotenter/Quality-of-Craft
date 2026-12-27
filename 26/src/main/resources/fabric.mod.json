@@ -9,7 +9,7 @@
   "entrypoints": {
     "client": ["com.qualityofcraft.QualityOfCraft"]
   },
-  "mixins": ["quality_of_craft.mixins.json"],
+  "mixins": ["quality_of_craft.mixins.json", "quality_of_craft.sodium.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "${minecraft}",

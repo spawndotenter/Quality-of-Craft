@@ -3,6 +3,7 @@ package com.qualityofcraft.mixin;
 import com.qualityofcraft.AutoSwing;
 import com.qualityofcraft.Critical;
 import com.qualityofcraft.Freecam;
+import com.qualityofcraft.KillAura;
 import com.qualityofcraft.PacketMine;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +23,8 @@ public abstract class MinecraftMixin {
     private void qoc$heldBackHit(CallbackInfo ci) {
         if (!Critical.ready((Minecraft) (Object) this)) return;
         try {
-            startAttack();
+            if (Critical.isAura()) KillAura.strike((Minecraft) (Object) this);
+            else startAttack();
         } finally {
             Critical.landed();
         }

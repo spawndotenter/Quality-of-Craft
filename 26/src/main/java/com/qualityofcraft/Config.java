@@ -10,19 +10,37 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** Module settings, saved in config/quality_of_craft.properties. Keybinds are saved by Minecraft. */
 public final class Config {
+    public static boolean noLimits; // lets module settings go past their usual limits
     public static int speed = 10;
     public static int fastSpeed = 30;
     public static double moveSpeed = 6.5; // Speed module, blocks per second
     public static int flySpeed = 1; // times creative flying speed
     public static int critChance = 100; // percent
     public static int mineSpeed = 5;     // times the normal mining speed
+    public static int xrayTransparency = 100;  // percent, how see-through ordinary blocks are
+    public static boolean xrayLiquids = true;
+    public static double entityReach = 1;      // extra blocks
+    public static double blockReach = 2;
+    public static double hitboxScale = 1.25;
+    public static boolean totemStrict;      // Auto Totem: always hold one, or only when it could matter
+    public static int totemDelay = 0;       // ticks
+    public static int totemHealth = 10;     // half hearts
+    public static boolean totemElytra = true, totemFall = true, totemExplosion = true;
+    public static int auraTargets = 1; // attacked at once
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
+    public static String openAnimation = "instant"; // one of MenuAnimation.NAMES
+    public static String closeAnimation = "instant";
+    public static int openMs = 500, closeMs = 500, blurMs = 500; // how long each one takes
+    public static boolean blur = true;      // the background, while the menu is open
+    public static boolean blurFade = false; // or all at once
+
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
+    public static boolean legacyMenu; // the dark look of 1.0.0
     public static final String DEFAULT_FONT = "rounded";
-    public static final int DEFAULT_SIZE = 150;
+    public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
     public static String font = DEFAULT_FONT;
     public static int menuSize = DEFAULT_SIZE; // percent, shrunk if the screen is too small
 
@@ -35,18 +53,52 @@ public final class Config {
         Properties p = new Properties();
         try (Reader in = Files.newBufferedReader(file())) {
             p.load(in);
-            speed = clamp(Integer.parseInt(p.getProperty("freecam.speed", "10")), 1, 50);
-            fastSpeed = clamp(Integer.parseInt(p.getProperty("freecam.fastSpeed", "30")), 5, 100);
-            moveSpeed = clampMove(Double.parseDouble(p.getProperty("speed.speed", "6.5")));
-            flySpeed = clamp(Integer.parseInt(p.getProperty("fly.speed", "1")), 1, 10);
-            critChance = clamp(Integer.parseInt(p.getProperty("critical.chance", "100")), 0, 100);
-            mineSpeed = clamp(Integer.parseInt(p.getProperty("speedMine.speed", "5")), 1, 20);
+            noLimits = Boolean.parseBoolean(p.getProperty("noLimits", "false"));
+            speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
+            fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
+            moveSpeed = Double.parseDouble(p.getProperty("speed.speed", "6.5"));
+            flySpeed = Integer.parseInt(p.getProperty("fly.speed", "1"));
+            critChance = Integer.parseInt(p.getProperty("critical.chance", "100"));
+            mineSpeed = Integer.parseInt(p.getProperty("speedMine.speed", "5"));
+            xrayTransparency = Integer.parseInt(p.getProperty("xray.transparency", "100"));
+            xrayLiquids = Boolean.parseBoolean(p.getProperty("xray.liquids", "true"));
+            entityReach = Double.parseDouble(p.getProperty("reach.entity", "1"));
+            blockReach = Double.parseDouble(p.getProperty("reach.block", "2"));
+            hitboxScale = Double.parseDouble(p.getProperty("hitboxes.scale", "1.25"));
+            totemStrict = Boolean.parseBoolean(p.getProperty("autoTotem.strict", "false"));
+            totemDelay = Integer.parseInt(p.getProperty("autoTotem.delay", "0"));
+            totemHealth = Integer.parseInt(p.getProperty("autoTotem.health", "10"));
+            totemElytra = Boolean.parseBoolean(p.getProperty("autoTotem.elytra", "true"));
+            totemFall = Boolean.parseBoolean(p.getProperty("autoTotem.fall", "true"));
+            totemExplosion = Boolean.parseBoolean(p.getProperty("autoTotem.explosion", "true"));
+            auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
+            Setting.limitAll();
+            for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
+                if (p.containsKey(key)) marks(key).load(p.getProperty(key));
+            }
+            if (p.containsKey("killAura.first")) {
+                Hitboxes.fill(KillAura.first, java.util.Arrays.asList(p.getProperty("killAura.first").split(",")));
+            }
+            if (p.containsKey("killAura.whitelist")) {
+                Hitboxes.fill(KillAura.whitelist, java.util.Arrays.asList(p.getProperty("killAura.whitelist").split(",")));
+            }
+            Hitboxes.setTargets(java.util.Arrays.asList(
+                    p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
             flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
+            String both = p.getProperty("menu.animation", "instant"); // some pre-releases had one setting for both ways
+            openAnimation = animation(p.getProperty("menu.open", both));
+            closeAnimation = animation(p.getProperty("menu.close", both));
+            openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));
+            closeMs = clampTime(Integer.parseInt(p.getProperty("menu.closeMs", "500")));
+            blurMs = clampTime(Integer.parseInt(p.getProperty("menu.blurMs", "500")));
+            blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
+            blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
+            legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
-            menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, 150);
+            menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, MAX_SIZE);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
             font = java.util.Arrays.asList(Theme.FONTS).contains(f) ? f : DEFAULT_FONT;
             if (p.getProperty("theme.defaults") == null) { // saved before 1.8.2: move old defaults to the new ones
@@ -60,15 +112,42 @@ public final class Config {
 
     public static void save() {
         Properties p = new Properties();
+        p.setProperty("noLimits", Boolean.toString(noLimits));
         p.setProperty("freecam.speed", Integer.toString(speed));
         p.setProperty("freecam.fastSpeed", Integer.toString(fastSpeed));
         p.setProperty("speed.speed", Double.toString(moveSpeed));
         p.setProperty("fly.speed", Integer.toString(flySpeed));
         p.setProperty("critical.chance", Integer.toString(critChance));
         p.setProperty("speedMine.speed", Integer.toString(mineSpeed));
+        p.setProperty("xray.transparency", Integer.toString(xrayTransparency));
+        p.setProperty("xray.liquids", Boolean.toString(xrayLiquids));
+        p.setProperty("reach.entity", Double.toString(entityReach));
+        p.setProperty("reach.block", Double.toString(blockReach));
+        p.setProperty("hitboxes.scale", Double.toString(hitboxScale));
+        p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
+        p.setProperty("autoTotem.strict", Boolean.toString(totemStrict));
+        p.setProperty("autoTotem.delay", Integer.toString(totemDelay));
+        p.setProperty("autoTotem.health", Integer.toString(totemHealth));
+        p.setProperty("autoTotem.elytra", Boolean.toString(totemElytra));
+        p.setProperty("autoTotem.fall", Boolean.toString(totemFall));
+        p.setProperty("autoTotem.explosion", Boolean.toString(totemExplosion));
+        p.setProperty("killAura.targets", Integer.toString(auraTargets));
+        p.setProperty("killAura.first", String.join(",", KillAura.first));
+        p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
+        for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
+            p.setProperty(key, marks(key).save());
+        }
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
+        p.setProperty("menu.open", openAnimation);
+        p.setProperty("menu.close", closeAnimation);
+        p.setProperty("menu.openMs", Integer.toString(openMs));
+        p.setProperty("menu.closeMs", Integer.toString(closeMs));
+        p.setProperty("menu.blurMs", Integer.toString(blurMs));
+        p.setProperty("menu.blur", Boolean.toString(blur));
+        p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
+        p.setProperty("theme.legacy", Boolean.toString(legacyMenu));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);
@@ -80,8 +159,16 @@ public final class Config {
         }
     }
 
-    public static double clampMove(double value) {
-        return Math.max(1.0, Math.min(30.0, value));
+    private static Marks marks(String key) {
+        return key.startsWith("blockEsp") ? BlockEsp.marks : key.startsWith("esp") ? Esp.marks : Tracers.marks;
+    }
+
+    private static String animation(String name) {
+        return java.util.Arrays.asList(MenuAnimation.NAMES).contains(name) ? name : "instant";
+    }
+
+    public static int clampTime(int ms) {
+        return clamp(ms, MenuAnimation.MIN_MS, MenuAnimation.MAX_MS);
     }
 
     public static int clamp(int value, int min, int max) {

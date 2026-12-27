@@ -15,4 +15,20 @@ abstract class BaseScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor ctx) {
         draw(ctx, ctx.mouseX(), ctx.mouseY());
     }
+
+    /** Whether what's behind this screen comes in slowly instead of all at once. */
+    protected abstract boolean fadesIn();
+
+    protected abstract void darken(GuiGraphicsExtractor ctx);
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor ctx) {
+        if (!fadesIn()) {
+            super.extractBackground(ctx);
+            return;
+        }
+        if (minecraft.level == null) extractPanorama(ctx);
+        extractBlurredBackground(ctx);
+        darken(ctx);
+    }
 }

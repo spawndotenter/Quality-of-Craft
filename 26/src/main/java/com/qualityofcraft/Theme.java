@@ -29,6 +29,8 @@ public final class Theme {
         else if (max == g) h = 60 * ((b - r) / d + 2);
         else h = 60 * ((r - g) / d + 4);
         h = ((h + hue - PINK_HUE) % 360 + 360) % 360;
+        // The bright look's colors are all about equally strong, so gray goes by how light they appear
+        if (gray && !Config.legacyMenu) max = 0.3f * r + 0.59f * g + 0.11f * b;
         return (argb & 0xFF000000) | hsv(h, gray ? 0 : d / max, max);
     }
 

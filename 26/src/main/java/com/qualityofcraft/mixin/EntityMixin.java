@@ -2,6 +2,7 @@ package com.qualityofcraft.mixin;
 
 import com.qualityofcraft.AutoStep;
 import com.qualityofcraft.Freecam;
+import com.qualityofcraft.Hitboxes;
 import com.qualityofcraft.Jesus;
 import com.qualityofcraft.Speed;
 import net.minecraft.world.entity.Entity;
@@ -25,6 +26,11 @@ public abstract class EntityMixin {
     private Vec3 qoc$speed(Vec3 value, MoverType type, Vec3 movement) {
         Entity self = (Entity) (Object) this;
         return Jesus.rise(self, type, Speed.apply(self, type, value));
+    }
+
+    @Inject(method = "getPickRadius", at = @At("RETURN"), cancellable = true)
+    private void qoc$hitbox(CallbackInfoReturnable<Float> cir) {
+        cir.setReturnValue(Hitboxes.margin((Entity) (Object) this, cir.getReturnValue()));
     }
 
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)

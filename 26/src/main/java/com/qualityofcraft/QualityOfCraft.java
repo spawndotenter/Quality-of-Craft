@@ -27,6 +27,14 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyMapping airJumpKey;
     public static KeyMapping speedMineKey;
     public static KeyMapping packetMineKey;
+    public static KeyMapping xrayKey;
+    public static KeyMapping reachKey;
+    public static KeyMapping hitboxesKey;
+    public static KeyMapping autoTotemKey;
+    public static KeyMapping killAuraKey;
+    public static KeyMapping blockEspKey;
+    public static KeyMapping tracersKey;
+    public static KeyMapping espKey;
 
     @Override
     public void onInitializeClient() {
@@ -57,7 +65,24 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyMapping("key.quality_of_craft.speed_mine", none, category));
         packetMineKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.packet_mine", none, category));
+        xrayKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.xray", InputConstants.KEY_X, category));
+        reachKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.reach", none, category));
+        hitboxesKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.hitboxes", none, category));
+        autoTotemKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.auto_totem", none, category));
+        killAuraKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.kill_aura", none, category));
+        blockEspKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.block_esp", none, category));
+        tracersKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.tracers", none, category));
+        espKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.esp", none, category));
         Config.load();
+        XRay.register();
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
         // Round button in the top right of the title screen and pause menu
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
@@ -71,6 +96,9 @@ public class QualityOfCraft implements ClientModInitializer {
             Fly.tick(client);
             AirJump.tick(client);
             PacketMine.tick(client);
+            AutoTotem.tick(client);
+            KillAura.tick(client);
+            BlockEsp.tick(client);
             onKey(client, autoStepKey, "Auto Step", AutoStep::toggle, () -> AutoStep.active);
             onKey(client, jesusKey, "Jesus", Jesus::toggle, () -> Jesus.active);
             onKey(client, noFallDamageKey, "No Fall Damage", NoFallDamage::toggle, () -> NoFallDamage.active);
@@ -79,6 +107,14 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, airJumpKey, "Air Jump", AirJump::toggle, () -> AirJump.active);
             onKey(client, speedMineKey, "Speed Mine", SpeedMine::toggle, () -> SpeedMine.active);
             onKey(client, packetMineKey, "Packet Mine", PacketMine::toggle, () -> PacketMine.active);
+            onKey(client, xrayKey, "X-Ray", XRay::toggle, () -> XRay.active);
+            onKey(client, reachKey, "Reach", Reach::toggle, () -> Reach.active);
+            onKey(client, hitboxesKey, "Hitboxes", Hitboxes::toggle, () -> Hitboxes.active);
+            onKey(client, autoTotemKey, "Auto Totem", AutoTotem::toggle, () -> AutoTotem.active);
+            onKey(client, killAuraKey, "Kill Aura", KillAura::toggle, () -> KillAura.active);
+            onKey(client, blockEspKey, "Block ESP", BlockEsp::toggle, () -> BlockEsp.active);
+            onKey(client, tracersKey, "Tracers", Tracers::toggle, () -> Tracers.active);
+            onKey(client, espKey, "ESP", Esp::toggle, () -> Esp.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);

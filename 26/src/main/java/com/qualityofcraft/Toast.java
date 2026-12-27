@@ -35,10 +35,10 @@ public final class Toast {
         Component a = Theme.apply(key.copy(), Config.font), b = Theme.apply(message.copy(), Config.font);
         int wa = font.width(a), w = wa + 5 + font.width(b);
         int x = (ctx.guiWidth() - w) / 2, y = 10;
-        MenuScreen.box(ctx, x - 8, y - 6, w + 16, 20, fade(Theme.color(0xFFFF8AE6), alpha));
-        MenuScreen.box(ctx, x - 7, y - 5, w + 14, 18, fade(Theme.color(0xFF261328), alpha));
-        ctx.text(font, a, x, y, fade(Theme.color(0xFFC795BF), alpha), true);
-        ctx.text(font, b, x + wa + 5, y, fade(on ? Theme.color(0xFFFF8AE6) : 0xFFFFFFFF, alpha), true);
+        MenuScreen.box(ctx, x - 8, y - 6, w + 16, 20, fade(Shade.ACCENT.get(), alpha));
+        MenuScreen.box(ctx, x - 7, y - 5, w + 14, 18, fade(Shade.CONTENT.get(), alpha));
+        ctx.text(font, a, x, y, fade(Shade.INK_MUTED.get(), alpha), Config.legacyMenu);
+        ctx.text(font, b, x + wa + 5, y, fade(on ? Shade.ON.get() : Shade.INK.get(), alpha), Config.legacyMenu);
     }
 
     private static int fade(int color, int alpha) {

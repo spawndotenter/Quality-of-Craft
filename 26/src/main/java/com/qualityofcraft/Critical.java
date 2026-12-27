@@ -54,11 +54,16 @@ public final class Critical {
      * not riding". So we also pause sprint for a moment.
      */
     public static void beforeAttack(Minecraft client) {
+        beforeAttack(client, client.hitResult instanceof EntityHitResult);
+    }
+
+    /** The same, for an attack that may not be where you're aiming. */
+    static void beforeAttack(Minecraft client, boolean hits) {
         if (Moves.ONE_PER_TICK) {
             if (landing) pauseSprint(client.player);
             return;
         }
-        if (!shouldSendCrit(client)) return;
+        if (!hits || !shouldSendCrit(client)) return;
         LocalPlayer player = client.player;
         ClientPacketListener handler = player.connection;
         pauseSprint(player);
@@ -78,15 +83,21 @@ public final class Critical {
 
     private static int hop;         // ticks left before a held-back hit lands
     private static boolean landing; // set while that hit is being made
+    private static boolean aura;    // it's Kill Aura's, not a click
 
     /**
      * Newer servers take one position a tick, so the hop needs two of them: up, then down.
      * Your hit waits for it, a tenth of a second. Returns true if this click should wait.
      */
     public static boolean holdBack(Minecraft client) {
+        return holdBack(client, false);
+    }
+
+    static boolean holdBack(Minecraft client, boolean forAura) {
         if (!Moves.ONE_PER_TICK || landing) return false;
         if (hop > 0) return true; // already on its way
-        if (!shouldSendCrit(client)) return false;
+        if (!forAura && !(client.hitResult instanceof EntityHitResult) || !shouldSendCrit(client)) return false;
+        aura = forAura;
         hop = 2;
         Nudge.next(client.player.getY() + 0.0625);
         return true;
@@ -106,6 +117,11 @@ public final class Critical {
             return false;
         }
         return landing = true;
+    }
+
+    /** Whether the held-back hit is Kill Aura's to make. */
+    public static boolean isAura() {
+        return aura;
     }
 
     public static void landed() {
@@ -133,7 +149,6 @@ public final class Critical {
         LocalPlayer player = client.player;
         if (player == null || player.isSpectator()) return false;
         if (client.isLocalServer()) return false; // singleplayer uses the forced path
-        if (!(client.hitResult instanceof EntityHitResult)) return false;
         // Server would reject anyway
         if (!player.onGround()) return false; // already airborne; vanilla crit may already apply
         if (player.isInWater() || player.isInLava()) return false;
