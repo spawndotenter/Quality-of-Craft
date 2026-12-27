@@ -26,8 +26,10 @@ public final class Jesus {
 
     /** You, on the client or on your own singleplayer server. */
     static boolean isYou(Entity entity) {
-        LocalPlayer you = Minecraft.getInstance().player;
-        return you != null && entity instanceof Player && entity.getUUID().equals(you.getUUID());
+        Minecraft client = Minecraft.getInstance();
+        if (entity == client.player) return entity != null;
+        return client.player != null && client.hasSingleplayerServer() && entity instanceof Player
+                && entity.getUUID().equals(client.player.getUUID());
     }
 
     /** A solid shape up to the fluid's surface, or null to leave the block as it is. */
