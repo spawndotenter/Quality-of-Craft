@@ -450,6 +450,13 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> Hitboxes.targets.add("minecraft:pig"));
             game.waitTicks(3);
             boolean pig = aimingAtPig();
+            System.out.println("@@QOC DEBUG " + game.computeOnClient(mc -> {
+                StringBuilder b = new StringBuilder("eye " + mc.player.getEyePos() + " yaw " + mc.player.getYaw() + " pitch " + mc.player.getPitch()
+                        + " range " + mc.player.getEntityInteractionRange() + " active " + Hitboxes.active + Hitboxes.targets + Config.hitboxScale
+                        + " at " + mc.crosshairTarget.getType() + mc.crosshairTarget.getPos());
+                for (var e : mc.world.getEntities()) b.append(" | ").append(e.getType()).append(e.getBoundingBox()).append(e.getTargetingMargin());
+                return b.toString();
+            }));
             input.pressMouse(LEFT);
             game.waitTicks(4);
             float hp = server.computeOnServer(s -> s.getOverworld().getEntitiesByClass(LivingEntity.class,

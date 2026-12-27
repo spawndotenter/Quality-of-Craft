@@ -56,7 +56,7 @@ public class MenuScreen extends Screen {
     private int module; // whose settings are open, an index into MODULES
     // The entity list in the Hitboxes settings
     private static final int PICK_Y = 64, PICK_ROW = 20;
-    private static List<EntityType<?>> allEntities; // by name
+    private List<EntityType<?>> allEntities; // the ones you picked first, then by name
     private boolean picking, draggingPick;
     private String search = "";
     private float pickScroll;
@@ -179,7 +179,9 @@ public class MenuScreen extends Screen {
         if (allEntities == null) {
             List<EntityType<?>> list = new ArrayList<>();
             for (EntityType<?> type : Registries.ENTITY_TYPE) list.add(type);
-            list.sort(Comparator.comparing(type -> type.getName().getString()));
+            Comparator<EntityType<?>> byName = Comparator.comparing(type -> type.getName().getString());
+            list.sort(Comparator.comparing((EntityType<?> type) -> !Hitboxes.targets.contains(Hitboxes.id(type)))
+                    .thenComparing(byName));
             allEntities = list;
         }
         if (search.isEmpty()) return allEntities;
@@ -214,6 +216,7 @@ public class MenuScreen extends Screen {
 
     private void openPicker(boolean open) {
         picking = open;
+        allEntities = null; // sort again
         search = "";
         pickScroll = 0;
     }
