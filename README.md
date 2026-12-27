@@ -1,4 +1,4 @@
-# Quality of Craft 1.1.0 (Fabric, Minecraft 1.21.11)
+# Quality of Craft 1.1.0 Pre-Release (Fabric, Minecraft 1.21.11)
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.
@@ -6,6 +6,7 @@ Or push to GitHub and run the "build" workflow under Actions.
 Uses Yarn names. Code is in `src/main/java/com/qualityofcraft/`:
 - `QualityOfCraft.java` keybinds and startup
 - `MenuScreen.java` the menu
+- `MenuAnimation.java` how the menu and blur come and go
 - `Theme.java` menu font and colors
 - `MenuButton.java` the title screen and pause menu button
 - `Toast.java` the message at the top when you use a module's key

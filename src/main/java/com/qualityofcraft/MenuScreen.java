@@ -24,11 +24,12 @@ public class MenuScreen extends Screen {
     private static final int LIST_Y = 10, BAR_Y = 12, BAR_H = H - 24;
     private static final int HUE_X = 124, HUE_Y = 196, HUE_W = 294;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final String[] TABS = {"MODULES", "THEME", "PROFILES"};
+    private static final String[] TABS = {"MODULES", "THEME", "CONFIG", "PROFILES"};
     // 7x7 pixel icons
     private static final String[][] ICONS = {
         {"..###..", ".#.#.#.", "#######", "#..#..#", "#######", ".#.#.#.", "..###.."},
         {"...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."},
+        {"#.#.#..", "#.#.###", "###.#.#", ".#..###", ".#...#.", ".#...#.", ".#...#."},
         {".....##", "....##.", "...###.", "..###..", ".###...", "###....", "##....."},
     };
 
@@ -45,10 +46,23 @@ public class MenuScreen extends Screen {
             XRAY = 11, REACH = 12, HITBOXES = 13;
 
     // Read from fabric.mod.json, so it always matches the jar
-    private static final String VERSION = FabricLoader.getInstance().getModContainer("quality_of_craft")
-            .map(mod -> "v" + mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+    private static final String VERSION = version();
 
+    private static String version() {
+        String version = versionOf("quality_of_craft");
+        return version.endsWith("-pre")
+                ? "Pre-Release " + versionOf("minecraft") + " v" + version.replace("-pre", "") : "v" + version;
+    }
+
+    private static String versionOf(String mod) {
+        return FabricLoader.getInstance().getModContainer(mod)
+                .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
+    }
+
+    private static final int THEME = 1, CONFIG = 2, PROFILES = 3; // tabs
     private static int tab = 0;
+    private final MenuAnimation animation = new MenuAnimation();
+    private static float alpha = 1; // below 1 while fading in or out
     private final Screen parent; // where closing goes back to, null in game
     private boolean draggingHue, draggingScroll;
     private static float scroll; // how far down the module list is
@@ -70,7 +84,24 @@ public class MenuScreen extends Screen {
 
     @Override
     public void close() {
-        MinecraftClient.getInstance().setScreen(parent);
+        if (!animation.close()) MinecraftClient.getInstance().setScreen(parent);
+    }
+
+    /** How strong the game should blur what's behind the menu right now. */
+    public int blurriness(int chosen) {
+        return Math.round((chosen > 0 ? chosen : 5) * animation.blur()); // 5 is the game's default
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        animation.start();
+        if (!Config.blur || !Config.blurFade) {
+            super.renderBackground(ctx, mouseX, mouseY, delta);
+            return;
+        }
+        if (MinecraftClient.getInstance().world == null) renderPanoramaBackground(ctx, delta);
+        applyBlur(ctx);
+        ctx.fill(0, 0, width, height, (int) (animation.blur() * 0x60) << 24); // darken along with it
     }
 
     // The theme's colors, starting from the original pink
@@ -79,7 +110,7 @@ public class MenuScreen extends Screen {
     private static int muted() { return Theme.color(0xFFC795BF); }
 
     private static int tabY(int i) {
-        return i == 2 ? H - 36 : 10 + i * 27; // Profiles sits at the bottom
+        return i == PROFILES ? H - 36 : 10 + i * 27; // Profiles sits at the bottom
     }
 
     private float fit() {
@@ -90,10 +121,25 @@ public class MenuScreen extends Screen {
         scale = Math.min(Config.menuSize / 100f, fit());
         left = (width - W * scale) / 2f;
         top = (height - H * scale) / 2f;
+        float zoom = animation.zoom();
+        left += W * scale * (1 - zoom) / 2 + animation.slideX() * (left + W * scale + 8);
+        top += H * scale * (1 - zoom) / 2 + animation.slideY() * (top + H * scale + 8);
+        scale *= zoom;
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (animation.isGone()) {
+            MinecraftClient.getInstance().setScreen(parent);
+            return;
+        }
+        animation.start();
+        alpha = animation.alpha();
+        draw(ctx, mouseX, mouseY);
+        alpha = 1;
+    }
+
+    private void draw(DrawContext ctx, int mouseX, int mouseY) {
         layout();
         int mx = (int) ((mouseX - left) / scale);
         int my = (int) ((mouseY - top) / scale);
@@ -130,9 +176,11 @@ public class MenuScreen extends Screen {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, pink());
         }
 
-        if (tab == 1) {
+        if (tab == THEME) {
             themeTab(ctx, mx, my);
-        } else if (tab == 2) {
+        } else if (tab == CONFIG) {
+            configTab(ctx, mx, my);
+        } else if (tab == PROFILES) {
             centered(ctx, "Nothing here yet", 271, H / 2 - 4, 250, muted());
         } else if (settingsOpen && picking) {
             picker(ctx, mx, my);
@@ -157,10 +205,10 @@ public class MenuScreen extends Screen {
 
         // Back arrow, top left of the screen
         for (int i = 0; i < 12; i++) {
-            ctx.fill(6 + i, 17 - i - 1, 7 + i, 17 + i + 2, WHITE);
+            fill(ctx, 6 + i, 17 - i - 1, 7 + i, 17 + i + 2, WHITE);
         }
         for (int i = 2; i < 11; i++) {
-            ctx.fill(6 + i, 17 - i + 1, 7 + i, 17 + i, pink());
+            fill(ctx, 6 + i, 17 - i + 1, 7 + i, 17 + i, pink());
         }
     }
 
@@ -367,6 +415,48 @@ public class MenuScreen extends Screen {
         return Math.min(Config.menuSize, fitPercent());
     }
 
+    private void configTab(DrawContext ctx, int mx, int my) {
+        text(ctx, "Menu animation", 126, 15, 1f, pale());
+        for (int i = 0; i < MenuAnimation.NAMES.length; i++) {
+            option(ctx, MenuAnimation.LABELS[i], cellX(i), 28 + i / 2 * 24,
+                    MenuAnimation.NAMES[i].equals(Config.menuAnimation), mx, my);
+        }
+        text(ctx, "Blur the background", 126, 143, 1f, pale());
+        button(ctx, Config.blur ? "ON" : "OFF", 310, 138, 108, mx, my);
+        text(ctx, "Blur animation", 126, 169, 1f, pale());
+        option(ctx, "Instant", cellX(0), 182, !Config.blurFade, mx, my);
+        option(ctx, "Fade in (.5s)", cellX(1), 182, Config.blurFade, mx, my);
+    }
+
+    /** One of several choices, with a white border when it's the chosen one. */
+    private void option(DrawContext ctx, String label, int x, int y, boolean selected, int mx, int my) {
+        box(ctx, x, y, CELL_W, 20, selected ? WHITE : pink());
+        int b = selected ? 2 : 1;
+        box(ctx, x + b, y + b, CELL_W - 2 * b, 20 - 2 * b,
+                Theme.color(inside(mx, my, x, y, CELL_W, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
+        centered(ctx, label, x + CELL_W / 2, y + 6, CELL_W - 10, WHITE);
+    }
+
+    private void configClick(int mx, int my) {
+        for (int i = 0; i < MenuAnimation.NAMES.length; i++) {
+            if (inside(mx, my, cellX(i), 28 + i / 2 * 24, CELL_W, 20)) {
+                Config.menuAnimation = MenuAnimation.NAMES[i];
+                Config.save();
+                animation.open(); // show what it looks like
+                return;
+            }
+        }
+        if (inside(mx, my, 310, 138, 108, 18)) {
+            Config.blur = !Config.blur;
+        } else if (inside(mx, my, cellX(0), 182, CELL_W, 20)) {
+            Config.blurFade = false;
+        } else if (inside(mx, my, cellX(1), 182, CELL_W, 20)) {
+            Config.blurFade = true;
+            animation.openBlur();
+        }
+        Config.save();
+    }
+
     private void themeTab(DrawContext ctx, int mx, int my) {
         text(ctx, "Font", 126, 15, 1f, pale());
         for (int i = 0; i < Theme.FONTS.length; i++) {
@@ -378,7 +468,7 @@ public class MenuScreen extends Screen {
                     Theme.color(inside(mx, my, x, y, 94, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
             // each button is written in its own font
             Text label = Theme.apply(Text.literal(Theme.FONT_NAMES[i]), Theme.FONTS[i]);
-            ctx.drawText(textRenderer, label, x + (94 - textRenderer.getWidth(label)) / 2, y + 6, WHITE, true);
+            ctx.drawText(textRenderer, label, x + (94 - textRenderer.getWidth(label)) / 2, y + 6, faded(WHITE), true);
         }
 
         // In the middle of the window, so the buttons barely move as it resizes
@@ -399,7 +489,7 @@ public class MenuScreen extends Screen {
             box(ctx, x, 166, 18, 18, Theme.shift(0xFFFF8AE6, gray ? Theme.PINK_HUE : hue, gray));
         }
         for (int i = 0; i < HUE_W; i++) { // any color
-            ctx.fill(HUE_X + i, HUE_Y, HUE_X + i + 1, HUE_Y + 10,
+            fill(ctx, HUE_X + i, HUE_Y, HUE_X + i + 1, HUE_Y + 10,
                     Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
         }
         if (!Config.themeGray) {
@@ -602,7 +692,7 @@ public class MenuScreen extends Screen {
             textFit(ctx, "Entity whitelist", 126, 121, 1f, 150, WHITE);
             button(ctx, "", 290, 116, 108, mx, my);
             textFit(ctx, targetsLabel(), 296, 121, 1f, 84, WHITE);
-            for (int i = 0; i < 4; i++) ctx.fill(384 + i, 123 + i, 391 - i, 124 + i, pink()); // down arrow
+            for (int i = 0; i < 4; i++) fill(ctx, 384 + i, 123 + i, 391 - i, 124 + i, pink()); // down arrow
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -629,7 +719,7 @@ public class MenuScreen extends Screen {
             textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
         } else {
             Text key = Theme.apply(moduleKey(module).getBoundKeyLocalizedText().copy(), Config.font);
-            ctx.drawText(textRenderer, key, 296, ky + 5, WHITE, true);
+            ctx.drawText(textRenderer, key, 296, ky + 5, faded(WHITE), true);
         }
     }
 
@@ -736,6 +826,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (animation.isClosing()) return true;
         if (click.button() == 0) {
             layout();
             double sx = click.x(), sy = click.y();
@@ -761,7 +852,11 @@ public class MenuScreen extends Screen {
                     return true;
                 }
             }
-            if (tab == 1) {
+            if (tab == CONFIG) {
+                configClick(mx, my);
+                return true;
+            }
+            if (tab == THEME) {
                 themeClick(mx, my);
                 return true;
             }
@@ -793,6 +888,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyInput key) {
+        if (animation.isClosing()) return true;
         if (listening) {
             bind(key);
             return true;
@@ -825,18 +921,26 @@ public class MenuScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    private static int faded(int color) {
+        return alpha >= 1 ? color : (int) ((color >>> 24) * alpha) << 24 | color & 0xFFFFFF;
+    }
+
+    private static void fill(DrawContext ctx, int x1, int y1, int x2, int y2, int color) {
+        ctx.fill(x1, y1, x2, y2, faded(color));
+    }
+
     /** Rectangle with the corner pixels cut off. */
     static void box(DrawContext ctx, int x, int y, int w, int h, int color) {
         int r = Math.min(2, Math.min(w, h) / 3);
-        ctx.fill(x + r, y, x + w - r, y + h, color);
-        ctx.fill(x, y + r, x + r, y + h - r, color);
-        ctx.fill(x + w - r, y + r, x + w, y + h - r, color);
+        fill(ctx, x + r, y, x + w - r, y + h, color);
+        fill(ctx, x, y + r, x + r, y + h - r, color);
+        fill(ctx, x + w - r, y + r, x + w, y + h - r, color);
     }
 
     private static void icon(DrawContext ctx, String[] rows, int x, int y, int color) {
         for (int r = 0; r < rows.length; r++) {
             for (int c = 0; c < rows[r].length(); c++) {
-                if (rows[r].charAt(c) == '#') ctx.fill(x + c, y + r, x + c + 1, y + r + 1, color);
+                if (rows[r].charAt(c) == '#') fill(ctx, x + c, y + r, x + c + 1, y + r + 1, color);
             }
         }
     }
@@ -845,7 +949,7 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(x, y);
         ctx.getMatrices().scale(size, size);
-        ctx.drawText(textRenderer, Theme.text(s), 0, 0, color, true);
+        ctx.drawText(textRenderer, Theme.text(s), 0, 0, faded(color), true);
         ctx.getMatrices().popMatrix();
     }
 

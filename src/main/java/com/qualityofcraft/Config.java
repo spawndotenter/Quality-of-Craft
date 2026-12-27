@@ -24,6 +24,10 @@ public final class Config {
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
+    public static String menuAnimation = "instant"; // one of MenuAnimation.NAMES
+    public static boolean blur = true;      // the background, while the menu is open
+    public static boolean blurFade = false; // or all at once
+
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
     public static final String DEFAULT_FONT = "rounded";
@@ -55,6 +59,10 @@ public final class Config {
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
             flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
+            String a = p.getProperty("menu.animation", "instant");
+            menuAnimation = java.util.Arrays.asList(MenuAnimation.NAMES).contains(a) ? a : "instant";
+            blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
+            blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
@@ -86,6 +94,9 @@ public final class Config {
         p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
+        p.setProperty("menu.animation", menuAnimation);
+        p.setProperty("menu.blur", Boolean.toString(blur));
+        p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
         p.setProperty("theme.size", Integer.toString(menuSize));

@@ -149,6 +149,7 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(60);
             modules(false);
             newModules(false);
+            section("config tab", this::configTab);
             section("pause menu", this::pauseMenu);
         }
         where = "server: ";
@@ -367,6 +368,65 @@ public class PlayTest implements FabricClientGameTest {
         });
     }
 
+    private long now; // what the menu's animations think the time is, in ms
+
+    private void shot(String name, long ms) {
+        on(() -> now = ms);
+        game.waitTicks(2);
+        game.takeScreenshot(name);
+    }
+
+    private void configTab() {
+        run("fill -6 100 6 6 106 6 bricks");
+        look(0, -5);
+        on(() -> MenuAnimation.clock = () -> now);
+        input.pressKey(MENU);
+        game.waitTicks(3);
+        clickMenu(50, 75);
+        game.takeScreenshot("config-tab");
+        clickMenu(196, 62); // second row, first column
+        check("picking an animation", game.computeOnClient(mc -> Config.menuAnimation).equals("right"),
+                game.computeOnClient(mc -> Config.menuAnimation));
+        on(() -> now += 5000);
+        game.waitTicks(1);
+        clickMenu(364, 147);
+        check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurrinessValue() == 0), "");
+        game.takeScreenshot("config-no-blur");
+        clickMenu(364, 147);
+        clickMenu(346, 192);
+        check("blur fade picked", game.computeOnClient(mc -> Config.blur && Config.blurFade), "");
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        for (String kind : MenuAnimation.NAMES) {
+            on(() -> { Config.menuAnimation = kind; now = 10000; });
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            long start = 10000;
+            if (!kind.equals("instant")) shot("open-" + kind, start + 120);
+            shot("done-" + kind, start + 800);
+            int blur = game.computeOnClient(mc -> mc.options.getMenuBackgroundBlurrinessValue());
+            input.pressKey(ESC);
+            game.waitTicks(2);
+            boolean out = kind.equals("fade") || kind.equals("zoom");
+            boolean still = game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen);
+            if (out) shot("close-" + kind, start + 800 + 350);
+            on(() -> now = start + 800 + 600);
+            game.waitTicks(3);
+            boolean closed = game.computeOnClient(mc -> mc.currentScreen == null);
+            check(kind + " opens and closes", blur == 5 && still == out && closed, blur + " " + still + " " + closed);
+        }
+        on(() -> {
+            MenuAnimation.clock = () -> System.nanoTime() / 1_000_000;
+            Config.menuAnimation = "instant";
+            Config.blurFade = false;
+        });
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
     private void aimAt(double x, double y, double z) {
         double dx = x - me(p -> p.getX()), dy = y - me(p -> p.getEyeY()), dz = z - me(p -> p.getZ());
         look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
@@ -441,7 +501,7 @@ public class PlayTest implements FabricClientGameTest {
         });
         section("hitboxes", () -> {
             arena();
-            run("summon pig 0.5 100 3 {NoAI:1b,Silent:1b,Health:10f}");
+            run("summon pig 0.5 100 3.0 {NoAI:1b,Silent:1b,Health:10f}");
             aimAt(1.0, 100.6, 2.55); // just past the pig's side
             boolean off = aimingAtPig();
             on(() -> Hitboxes.active = true);
@@ -450,13 +510,6 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> Hitboxes.targets.add("minecraft:pig"));
             game.waitTicks(3);
             boolean pig = aimingAtPig();
-            System.out.println("@@QOC DEBUG " + game.computeOnClient(mc -> {
-                StringBuilder b = new StringBuilder("eye " + mc.player.getEyePos() + " yaw " + mc.player.getYaw() + " pitch " + mc.player.getPitch()
-                        + " range " + mc.player.getEntityInteractionRange() + " active " + Hitboxes.active + Hitboxes.targets + Config.hitboxScale
-                        + " at " + mc.crosshairTarget.getType() + mc.crosshairTarget.getPos());
-                for (var e : mc.world.getEntities()) b.append(" | ").append(e.getType()).append(e.getBoundingBox()).append(e.getTargetingMargin());
-                return b.toString();
-            }));
             input.pressMouse(LEFT);
             game.waitTicks(4);
             float hp = server.computeOnServer(s -> s.getOverworld().getEntitiesByClass(LivingEntity.class,
