@@ -1,0 +1,44 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'
+}
+
+def target = new Properties()
+file("versions/${mc}.properties").withInputStream { target.load(it) }
+
+version = '1.0.0'
+group = 'com.qualityofcraft'
+base { archivesName = "quality-of-craft-mc${mc}" }
+
+sourceSets.main.java.srcDirs(target.compat.split(',').collect { "compat/${it}" })
+
+dependencies {
+    minecraft "com.mojang:minecraft:${target.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+}
+
+// Plays the mod in the real game: gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'quality_of_craft_test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+processResources {
+    def values = [version: project.version, minecraft: target.minecraft_version]
+    inputs.properties(values)
+    filesMatching('fabric.mod.json') { expand(values) }
+}
+
+tasks.register('printClasspath') {
+    def cp = sourceSets.main.compileClasspath
+    doLast { new File(projectDir, 'cp.txt').text = cp.asPath }
+}

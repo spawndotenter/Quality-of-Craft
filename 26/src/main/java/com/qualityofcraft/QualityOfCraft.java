@@ -1,0 +1,104 @@
+package com.qualityofcraft;
+
+import java.util.function.BooleanSupplier;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.resources.Identifier;
+
+public class QualityOfCraft implements ClientModInitializer {
+    public static KeyMapping openKey;
+
+    public static KeyMapping freecamKey;
+    public static KeyMapping speedKey;
+    public static KeyMapping autoStepKey;
+    public static KeyMapping flyKey;
+    public static KeyMapping jesusKey;
+    public static KeyMapping noFallDamageKey;
+    public static KeyMapping autoSwingKey;
+    public static KeyMapping criticalKey;
+    public static KeyMapping airJumpKey;
+    public static KeyMapping speedMineKey;
+    public static KeyMapping packetMineKey;
+
+    @Override
+    public void onInitializeClient() {
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath("quality_of_craft", "main"));
+        // 96 = the ` / ~ key
+        openKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.open", 96, category));
+        // 297 = F8
+        freecamKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.freecam", 297, category));
+        // 71 = G
+        speedKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.speed", 71, category));
+        // -1 = no key until you pick one
+        autoStepKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.auto_step", -1, category));
+        flyKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.fly", -1, category));
+        jesusKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.jesus", -1, category));
+        noFallDamageKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.no_fall_damage", -1, category));
+        autoSwingKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.auto_swing", -1, category));
+        criticalKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.critical", -1, category));
+        airJumpKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.air_jump", -1, category));
+        speedMineKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.speed_mine", -1, category));
+        packetMineKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.packet_mine", -1, category));
+        Config.load();
+        Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
+        // Round button in the top right of the title screen and pause menu
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof TitleScreen || screen instanceof PauseScreen) {
+                Screens.getWidgets(screen).add(
+                        new MenuButton(screen, width - MenuButton.SIZE - 8, 8));
+            }
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            Freecam.tick(client);
+            Fly.tick(client);
+            AirJump.tick(client);
+            PacketMine.tick(client);
+            onKey(client, autoStepKey, "Auto Step", AutoStep::toggle, () -> AutoStep.active);
+            onKey(client, jesusKey, "Jesus", Jesus::toggle, () -> Jesus.active);
+            onKey(client, noFallDamageKey, "No Fall Damage", NoFallDamage::toggle, () -> NoFallDamage.active);
+            onKey(client, autoSwingKey, "Auto Swing", AutoSwing::toggle, () -> AutoSwing.active);
+            onKey(client, criticalKey, "Critical", Critical::toggle, () -> Critical.active);
+            onKey(client, airJumpKey, "Air Jump", AirJump::toggle, () -> AirJump.active);
+            onKey(client, speedMineKey, "Speed Mine", SpeedMine::toggle, () -> SpeedMine.active);
+            onKey(client, packetMineKey, "Packet Mine", PacketMine::toggle, () -> PacketMine.active);
+            onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
+            onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
+            onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);
+            while (openKey.consumeClick()) {
+                if (ScreenAccess.get(client) == null) {
+                    ScreenAccess.set(client, new MenuScreen(null));
+                }
+            }
+        });
+    }
+
+    /** Toggles a module when its key is pressed and shows that at the top of the screen. */
+    private static void onKey(Minecraft client, KeyMapping key, String name,
+            Runnable toggle, BooleanSupplier active) {
+        while (key.consumeClick()) {
+            if (ScreenAccess.get(client) != null) continue;
+            toggle.run();
+            Toast.show(key.getTranslatedKeyMessage(), name, active.getAsBoolean());
+        }
+    }
+}

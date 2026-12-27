@@ -1,0 +1,55 @@
+package com.qualityofcraft.mixin;
+
+import com.qualityofcraft.AutoSwing;
+import com.qualityofcraft.Critical;
+import com.qualityofcraft.Freecam;
+import com.qualityofcraft.PacketMine;
+import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** No attacking, mining or using while the camera is away from you. Also swings for Auto Swing and crits for Critical. */
+@Mixin(Minecraft.class)
+public abstract class MinecraftMixin {
+    @Shadow protected abstract boolean startAttack();
+
+    /** Uses the game's own attack, exactly as if you had clicked. */
+    @Inject(method = "handleKeybinds", at = @At("TAIL"))
+    private void qoc$autoSwing(CallbackInfo ci) {
+        if (AutoSwing.shouldSwing((Minecraft) (Object) this)) startAttack();
+    }
+
+    @Inject(method = "startAttack", at = @At("HEAD"))
+    private void qoc$beforeAttack(CallbackInfoReturnable<Boolean> cir) {
+        Critical.beforeAttack((Minecraft) (Object) this);
+    }
+
+    @Inject(method = "startAttack", at = @At("RETURN"))
+    private void qoc$afterAttack(CallbackInfoReturnable<Boolean> cir) {
+        Critical.afterAttack((Minecraft) (Object) this);
+    }
+
+    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
+    private void qoc$attack(CallbackInfoReturnable<Boolean> cir) {
+        if (Freecam.active) {
+            cir.setReturnValue(false);
+        } else if (PacketMine.onAttack((Minecraft) (Object) this)) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void qoc$use(CallbackInfo ci) {
+        if (Freecam.active) ci.cancel();
+    }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void qoc$mine(CallbackInfo ci) {
+        // Packet Mine handles holding the button itself
+        if (Freecam.active || PacketMine.active) ci.cancel();
+    }
+}
