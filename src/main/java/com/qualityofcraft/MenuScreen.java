@@ -636,7 +636,7 @@ public class MenuScreen extends Screen {
         button(ctx, "-", 200, 112, 18, mx, my);
         centered(ctx, shownSize() + "%", 243, 117, 44, ink());
         button(ctx, "+", 268, 112, 18, mx, my);
-        if (Config.menuSize >= fitPercent() && fitPercent() < 150) {
+        if (Config.menuSize >= fitPercent() && fitPercent() < Config.MAX_SIZE) {
             textFit(ctx, "Largest that fits your screen", 126, 136, 1f, 290, muted());
         }
 
@@ -683,10 +683,10 @@ public class MenuScreen extends Screen {
             draggingHue = true;
             pickHue(mx);
         } else if (inside(mx, my, 200, 112, 18, 18)) {
-            Config.menuSize = Config.clamp((shown - 1) / 10 * 10, 60, 150);
+            Config.menuSize = Config.clamp((shown - 1) / 10 * 10, 60, Config.MAX_SIZE);
             Config.save();
         } else if (inside(mx, my, 268, 112, 18, 18) && shown < fitPercent()) {
-            Config.menuSize = Config.clamp((shown / 10 + 1) * 10, 60, 150);
+            Config.menuSize = Config.clamp((shown / 10 + 1) * 10, 60, Config.MAX_SIZE);
             Config.save();
         } else if (inside(mx, my, 200, 216, 60, 18)) {
             Config.legacyMenu = !Config.legacyMenu;

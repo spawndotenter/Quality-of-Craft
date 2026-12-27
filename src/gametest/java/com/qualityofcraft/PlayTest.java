@@ -162,6 +162,37 @@ public class PlayTest implements FabricClientGameTest {
             section("config tab", this::configTab);
             section("limits", this::limits);
             section("looks", this::looks);
+            section("fog", () -> { // under water, where fog is thickest
+                arena();
+                run("fill -8 100 -2 8 103 12 water", "effect give @a water_breathing infinite 0 true",
+                        "summon cow 2.5 100 12.0 {NoAI:1b,Silent:1b,NoGravity:1b}", "summon cow -1.5 100 4.0 {NoAI:1b,Silent:1b,NoGravity:1b}",
+                        "setblock 0 101 12 gold_block", "setblock 2 101 5 gold_block");
+                look(0, 0);
+                on(() -> {
+                    Esp.marks.load("minecraft:cow=FF5555");
+                    Tracers.marks.load("minecraft:cow=FFFF55");
+                    BlockEsp.marks.load("minecraft:gold_block=55FF55");
+                    Esp.toggle();
+                    Tracers.toggle();
+                    BlockEsp.toggle();
+                });
+                game.waitTicks(40);
+                game.takeScreenshot("fog");
+                on(() -> {
+                    Esp.marks.load("minecraft:player=FF5555");
+                    Tracers.marks.load("minecraft:player=FF5555");
+                    BlockEsp.marks.load("minecraft:deepslate_diamond_ore=55FFFF,minecraft:diamond_ore=55FFFF");
+                    Config.menuSize = 200;
+                });
+                input.resizeWindow(1920, 1200);
+                game.waitTicks(3);
+                input.pressKey(MENU);
+                game.waitTicks(3);
+                game.takeScreenshot("size-200");
+                input.pressKey(MENU);
+                on(() -> Config.menuSize = Config.DEFAULT_SIZE);
+                check("done", true, "");
+            });
             section("highlights", this::highlights);
             section("kill aura menu", () -> {
                 input.pressKey(MENU);

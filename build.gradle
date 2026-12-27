@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom' version '1.14-SNAPSHOT'
 }
 
-version = '1.4.0-pre'
+version = '1.4.1-pre'
 group = 'com.qualityofcraft'
 base { archivesName = 'quality-of-craft' }
 

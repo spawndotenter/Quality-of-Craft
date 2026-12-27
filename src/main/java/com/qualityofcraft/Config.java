@@ -36,7 +36,7 @@ public final class Config {
     public static boolean themeGray;
     public static boolean legacyMenu; // the dark look from before 1.4.0
     public static final String DEFAULT_FONT = "rounded";
-    public static final int DEFAULT_SIZE = 150;
+    public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
     public static String font = DEFAULT_FONT;
     public static int menuSize = DEFAULT_SIZE; // percent, shrunk if the screen is too small
 
@@ -88,7 +88,7 @@ public final class Config {
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
             legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
-            menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, 150);
+            menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, MAX_SIZE);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
             font = java.util.Arrays.asList(Theme.FONTS).contains(f) ? f : DEFAULT_FONT;
             if (p.getProperty("theme.defaults") == null) { // saved before 1.8.2: move old defaults to the new ones
