@@ -24,7 +24,8 @@ import net.minecraft.world.World;
 
 /**
  * Puts a totem of undying in your offhand. Strict always holds one. Smart waits until you're low, or
- * something around you could leave you low: a fall, an explosion, or gliding with an elytra.
+ * something around you could leave you low: a fall, an explosion, or gliding with an elytra. When one
+ * is used, the next goes in right away, since its golden hearts can put you just above "low".
  */
 public final class AutoTotem {
     private static final int OFFHAND = 40; // the offhand's place in the inventory
@@ -33,6 +34,7 @@ public final class AutoTotem {
     public static boolean active;
 
     private static boolean had; // a totem in the offhand, last tick
+    private static boolean used; // so the next one is needed
     private static int waited;
 
     private AutoTotem() {}
@@ -46,13 +48,18 @@ public final class AutoTotem {
         ClientPlayerEntity player = client.player;
         if (!active || player == null || !player.isAlive() || player.isSpectator()) return;
         boolean has = player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
-        if (had && !has) waited = 0; // just used up, so the delay starts again
+        if (had && !has) {
+            waited = 0; // the delay starts again
+            // Gone without you moving it, so it saved you
+            used = client.currentScreen == null && !player.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING);
+        }
         had = has;
+        if (has) used = false;
         if (waited < Config.totemDelay) {
             waited++;
             return;
         }
-        if (has || !(Config.totemStrict || inDanger(client.world, player))) return;
+        if (has || !(Config.totemStrict || used || inDanger(client.world, player))) return;
         // Your inventory is part of every open container, so this works with a chest open too
         for (Slot slot : player.currentScreenHandler.slots) {
             if (slot.inventory != player.getInventory() || slot.getIndex() >= 36
