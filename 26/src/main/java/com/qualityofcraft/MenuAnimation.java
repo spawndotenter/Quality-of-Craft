@@ -46,7 +46,7 @@ final class MenuAnimation {
     /** Shows the way out, after which the menu is simply back. */
     void previewClose() {
         endPreview();
-        preview = onClose();
+        preview = close();
     }
 
     void endPreview() {

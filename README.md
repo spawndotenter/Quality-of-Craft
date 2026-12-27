@@ -1,9 +1,12 @@
-# Quality of Craft 1.4.2 Pre-Release (Fabric, Minecraft 1.21.11)
+# Quality of Craft 1.1.0 (Fabric, Minecraft 1.21.11 and 26.1 to 26.4.1)
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.
 
-Uses Yarn names. Code is in `src/main/java/com/qualityofcraft/`:
+That project is for 1.21.11. The one in `26/` is for 26.1 and newer: Java 25, Gradle 9.9+,
+`cd 26 && gradle build -Pmc=26.4.1`. What differs between those versions is in `26/compat/`.
+
+Uses Yarn names (Mojang's in `26/`). Code is in `src/main/java/com/qualityofcraft/`:
 - `QualityOfCraft.java` keybinds and startup
 - `MenuScreen.java` the menu
 - `MenuAnimation.java` how the menu and blur come and go

@@ -27,7 +27,7 @@ public abstract class SodiumFluidMixin {
     private void qoc$side(BlockGetter level, BlockPos pos, Direction side, FluidState fluid,
             CallbackInfoReturnable<Boolean> cir) {
         if (XRay.hiding()) {
-            cir.setReturnValue(!level.getFluidState(pos.relative(side)).getType().isSame(fluid.getType()));
+            cir.setReturnValue(!XRay.sameFluid(level.getFluidState(pos.relative(side)), fluid));
         }
     }
 

@@ -22,7 +22,7 @@ public abstract class FluidRendererMixin {
     @Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true)
     private static void qoc$side(FluidState fluid, BlockState block, Direction side, FluidState neighbor,
             CallbackInfoReturnable<Boolean> cir) {
-        if (XRay.hiding()) cir.setReturnValue(!neighbor.getType().isSame(fluid.getType()));
+        if (XRay.hiding()) cir.setReturnValue(!XRay.sameFluid(neighbor, fluid));
     }
 
     @Inject(method = "isFaceOccludedByNeighbor", at = @At("HEAD"), cancellable = true)

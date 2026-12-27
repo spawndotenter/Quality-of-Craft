@@ -15,6 +15,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 
 /** Hides ordinary blocks, or makes them see-through, so ores show. Only changes what you see. */
 public final class XRay {
@@ -45,6 +48,15 @@ public final class XRay {
 
     public static boolean hidesLiquids() {
         return hiding() && !Config.xrayLiquids;
+    }
+
+    /** Still and flowing water count as the same, and so does lava. */
+    public static boolean sameFluid(FluidState a, FluidState b) {
+        return source(a.getType()) == source(b.getType());
+    }
+
+    private static Fluid source(Fluid fluid) {
+        return fluid instanceof FlowingFluid flowing ? flowing.getSource() : fluid;
     }
 
     static boolean shows(Block block) {
