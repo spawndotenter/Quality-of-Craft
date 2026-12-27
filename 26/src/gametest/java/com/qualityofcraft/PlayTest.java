@@ -435,7 +435,7 @@ public class PlayTest implements FabricClientGameTest {
         input.typeChars(number);
         game.waitTicks(1);
         if (number.equals("250")) game.takeScreenshot("typing");
-        input.pressKey(GLFW.GLFW_KEY_ENTER);
+        input.pressKey(InputConstants.KEY_RETURN);
         game.waitTicks(1);
         return game.computeOnClient(mc -> Config.moveSpeed);
     }

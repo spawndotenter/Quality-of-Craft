@@ -20,6 +20,13 @@ jobs:
         include:
           - { dir: '26', java: '25', gradle: '9.9.4' }
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '1.21.11', copy: 3, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '1.21.11', copy: 4, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '1.21.11', copy: 5, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '26.1.2', copy: 1, sodium: 'mc26.1.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.2', copy: 1, sodium: 'mc26.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.3', copy: 1, sodium: 'mc26.3-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.4', copy: 1, sodium: 'mc26.4-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
     name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }} ${{ matrix.copy }}
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +38,7 @@ jobs:
       - if: matrix.sodium
         run: |
           cd ${{ matrix.dir }}; mkdir -p build/run/clientGameTest/mods; cd build/run/clientGameTest/mods
-          curl -fsSL -o sodium.jar "https://api.modrinth.com/maven/maven/modrinth/sodium/${{ matrix.sodium }}/sodium-${{ matrix.sodium }}.jar"; ls -la
+          curl -fsSL -o sodium.jar "https://api.modrinth.com/maven/maven/modrinth/sodium/${{ matrix.sodium }}/sodium-${{ matrix.sodium }}.jar"; ls -la; unzip -t sodium.jar > /dev/null && echo "@@SODIUM ok"
       # The test tool sometimes hangs while creating the world, with or without this mod: only then, try again
       - name: PLAY
         run: |
