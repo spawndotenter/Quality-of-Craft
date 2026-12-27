@@ -65,6 +65,8 @@ public class PlayTest implements FabricClientGameTest {
         if (XRay.active) XRay.toggle();
         Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
         BlockEsp.active = Tracers.active = Esp.active = false;
+        LongJump.active = JumpPower.active = false;
+        Config.longJump = Config.jumpPower = 2;
         Config.auraTargets = 1;
         Config.flyLegacy = false;
         Config.critChance = 100;
@@ -515,8 +517,9 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(2);
         clickMenu(50, 20);
         input.scroll(-20);
+        input.scroll(2);
         game.waitTicks(1);
-        clickMenu(253, 32); // the last module, alone on the top row
+        clickMenu(253, 32); // one row up from the last
         game.takeScreenshot("settings-esp");
         clickMenu(133, 25);
         input.scroll(2); // Block ESP is one row up
@@ -666,6 +669,29 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(2);
     }
 
+    /** Jumps once, walking, and returns how high and how far that went. */
+    private double[] jump() {
+        run("tp @a 0.5 100 -10.5 0 0");
+        game.waitTicks(10);
+        input.holdKey(W);
+        game.waitTicks(8);
+        input.holdKey(SPACE);
+        double from = 0, top = 0;
+        while (me(p -> p.isOnGround())) {
+            from = me(p -> p.getZ());
+            game.waitTick();
+        }
+        input.releaseKey(SPACE);
+        for (int i = 0; i < 400 && !me(p -> p.isOnGround()); i++) {
+            top = Math.max(top, me(p -> p.getY()));
+            game.waitTick();
+        }
+        double far = me(p -> p.getZ()) - from;
+        input.releaseKey(W);
+        game.waitTicks(20);
+        return new double[] {top - 100, far};
+    }
+
     private void aimAt(double x, double y, double z) {
         double dx = x - me(p -> p.getX()), dy = y - me(p -> p.getEyeY()), dz = z - me(p -> p.getZ());
         look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
@@ -761,6 +787,43 @@ public class PlayTest implements FabricClientGameTest {
             check("Reach mines 4.6 blocks away", !digsNormal && digsFar, digsNormal + " -> " + digsFar);
             boolean further = digs(6);
             check(dedicated ? "Reach stops where the server does" : "Reach mines 5.6 blocks away", further != dedicated, further);
+        });
+        section("jumps", () -> {
+            arena();
+            double[] normal = jump();
+            on(() -> LongJump.active = true);
+            double[] far = jump();
+            on(() -> { LongJump.active = false; JumpPower.active = true; });
+            double[] high = jump();
+            check("Long Jump goes 2x farther", Math.abs(far[1] / normal[1] - 2) < 0.1 && Math.abs(far[0] - normal[0]) < 0.01,
+                    normal[1] + " -> " + far[1]);
+            check("Jump Power goes 2x higher", Math.abs(high[0] / normal[0] - 2) < 0.02, normal[0] + " -> " + high[0]);
+            on(() -> { NoFallDamage.active = true; Config.jumpPower = 100; });
+            double[] top = jump();
+            check("Jump Power at 100x", Math.abs(top[0] / normal[0] - 100) < 1 && health() >= 20, top[0] + ", health " + health());
+            on(() -> { JumpPower.active = false; LongJump.active = true; Config.longJump = 50; });
+            double[] longest = jump();
+            double gap = Math.abs(me(p -> p.getZ()) - serverMe(p -> p.getZ()));
+            check("Long Jump at 50x", longest[1] > 40 * normal[1] && gap < 0.1 && health() >= 20, longest[1] / normal[1] + "x, off by " + gap);
+            on(() -> { JumpPower.active = true; Config.jumpPower = 100; });
+            double[] both = jump();
+            gap = Math.abs(me(p -> p.getZ()) - serverMe(p -> p.getZ()));
+            check("both at once", Math.abs(both[0] / normal[0] - 100) < 1 && gap < 0.1 && health() >= 20, both[0] + ", " + both[1] + ", off by " + gap);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            input.scroll(-20);
+            input.scroll(2);
+            game.waitTicks(1);
+            game.takeScreenshot("jumps-menu");
+            clickMenu(403, 32);
+            game.takeScreenshot("settings-long-jump");
+            clickMenu(133, 25);
+            clickMenu(253, 68);
+            game.takeScreenshot("settings-jump-power");
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("hitboxes", () -> {
             arena();

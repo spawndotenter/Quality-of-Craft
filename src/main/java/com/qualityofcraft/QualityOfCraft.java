@@ -36,6 +36,8 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding blockEspKey;
     public static KeyBinding tracersKey;
     public static KeyBinding espKey;
+    public static KeyBinding longJumpKey;
+    public static KeyBinding jumpPowerKey;
 
     @Override
     public void onInitializeClient() {
@@ -86,6 +88,10 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.tracers", -1, category));
         espKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.esp", -1, category));
+        longJumpKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.long_jump", -1, category));
+        jumpPowerKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.jump_power", -1, category));
         Config.load();
         XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
@@ -101,6 +107,7 @@ public class QualityOfCraft implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Freecam.tick(client);
             Fly.tick(client);
+            LongJump.tick(client);
             AirJump.tick(client);
             PacketMine.tick(client);
             AutoTotem.tick(client);
@@ -122,6 +129,8 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, blockEspKey, "Block ESP", BlockEsp::toggle, () -> BlockEsp.active);
             onKey(client, tracersKey, "Tracers", Tracers::toggle, () -> Tracers.active);
             onKey(client, espKey, "ESP", Esp::toggle, () -> Esp.active);
+            onKey(client, longJumpKey, "Long Jump", LongJump::toggle, () -> LongJump.active);
+            onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);

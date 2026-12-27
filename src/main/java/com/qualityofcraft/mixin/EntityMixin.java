@@ -4,6 +4,7 @@ import com.qualityofcraft.AutoStep;
 import com.qualityofcraft.Freecam;
 import com.qualityofcraft.Hitboxes;
 import com.qualityofcraft.Jesus;
+import com.qualityofcraft.LongJump;
 import com.qualityofcraft.Speed;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MovementType;
@@ -25,7 +26,7 @@ public abstract class EntityMixin {
     @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
     private Vec3d qoc$speed(Vec3d value, MovementType type, Vec3d movement) {
         Entity self = (Entity) (Object) this;
-        return Jesus.rise(self, type, Speed.apply(self, type, value));
+        return Jesus.rise(self, type, LongJump.apply(self, type, Speed.apply(self, type, value)));
     }
 
     @Inject(method = "getTargetingMargin", at = @At("RETURN"), cancellable = true)

@@ -41,20 +41,23 @@ public class MenuScreen extends Screen {
         "AUTO SWING", "CRITICAL",
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
-        "BLOCK ESP", "TRACERS", "ESP"};
+        "BLOCK ESP", "TRACERS", "ESP",
+        "LONG JUMP", "JUMP POWER"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
-            BLOCK_ESP = 16, TRACERS = 17, ESP = 18;
+            BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
+            LONG_JUMP = 19, JUMP_POWER = 20;
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
 
     private static String version() {
         String version = versionOf("quality_of_craft");
-        return version.endsWith("-pre")
-                ? "Pre-Release " + versionOf("minecraft") + " v" + version.replace("-pre", "") : "v" + version;
+        int pre = version.indexOf("-pre."); // 1.2.0-pre.2 is version 1.2.0, Pre-Release 2
+        return pre < 0 ? "v" + version : "Pre-Release " + version.substring(pre + 5) + " "
+                + versionOf("minecraft") + " v" + version.substring(0, pre);
     }
 
     private static String versionOf(String mod) {
@@ -774,6 +777,8 @@ public class MenuScreen extends Screen {
             case BLOCK_ESP: return BlockEsp.active;
             case TRACERS: return Tracers.active;
             case ESP: return Esp.active;
+            case LONG_JUMP: return LongJump.active;
+            case JUMP_POWER: return JumpPower.active;
             default: return Fly.active;
         }
     }
@@ -798,6 +803,8 @@ public class MenuScreen extends Screen {
             case BLOCK_ESP: BlockEsp.toggle(); break;
             case TRACERS: Tracers.toggle(); break;
             case ESP: Esp.toggle(); break;
+            case LONG_JUMP: LongJump.toggle(); break;
+            case JUMP_POWER: JumpPower.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -822,6 +829,8 @@ public class MenuScreen extends Screen {
             case BLOCK_ESP: return QualityOfCraft.blockEspKey;
             case TRACERS: return QualityOfCraft.tracersKey;
             case ESP: return QualityOfCraft.espKey;
+            case LONG_JUMP: return QualityOfCraft.longJumpKey;
+            case JUMP_POWER: return QualityOfCraft.jumpPowerKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -901,6 +910,12 @@ public class MenuScreen extends Screen {
             description(ctx, "Highlights the hitboxes of the entities",
                     "you pick through walls, each in its own", "color.");
             pickRow(ctx, "Entities", ESP_PICKS, 92, mx, my);
+        } else if (module == LONG_JUMP) {
+            description(ctx, "Jump this many times farther than normal.",
+                    "Servers allow about 10 blocks a tick, so", "very long jumps come out shorter there.");
+        } else if (module == JUMP_POWER) {
+            description(ctx, "Jump this many times higher than normal.",
+                    "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -951,6 +966,8 @@ public class MenuScreen extends Screen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
+            case LONG_JUMP: return new Setting[] {Setting.LONG_JUMP};
+            case JUMP_POWER: return new Setting[] {Setting.JUMP_POWER};
             case AUTO_TOTEM: return Config.totemStrict ? new Setting[] {Setting.TOTEM_DELAY}
                     : new Setting[] {Setting.TOTEM_DELAY, Setting.TOTEM_HEALTH};
             default: return new Setting[0];
@@ -1029,7 +1046,7 @@ public class MenuScreen extends Screen {
             if (XRay.active) XRay.rebuild();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
             pick(HITBOX_PICKS);
-        } else if (module >= BLOCK_ESP && inside(mx, my, 290, 92, 108, 18)) {
+        } else if (module >= BLOCK_ESP && module <= ESP && inside(mx, my, 290, 92, 108, 18)) {
             pick(module == BLOCK_ESP ? BLOCK_PICKS : module == TRACERS ? TRACER_PICKS : ESP_PICKS);
         } else if (module == KILL_AURA && inside(mx, my, 290, 116, 108, 18)) {
             pick(AURA_FIRST);
