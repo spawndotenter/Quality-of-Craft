@@ -34,6 +34,7 @@ public final class Config {
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
+    public static boolean legacyMenu; // the dark look from before 1.4.0
     public static final String DEFAULT_FONT = "rounded";
     public static final int DEFAULT_SIZE = 150;
     public static String font = DEFAULT_FONT;
@@ -85,6 +86,7 @@ public final class Config {
             blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
+            legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
             menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, 150);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
@@ -129,6 +131,7 @@ public final class Config {
         p.setProperty("menu.blur", Boolean.toString(blur));
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
+        p.setProperty("theme.legacy", Boolean.toString(legacyMenu));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);

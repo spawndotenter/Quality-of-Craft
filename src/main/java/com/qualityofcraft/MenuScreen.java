@@ -118,10 +118,12 @@ public class MenuScreen extends Screen {
         ctx.fill(0, 0, width, height, (int) (animation.blur() * 0x60) << 24); // darken along with it
     }
 
-    // The theme's colors, starting from the original pink
-    private static int pink() { return Theme.color(0xFFFF8AE6); }
-    private static int pale() { return Theme.color(0xFFFFE6F9); }
-    private static int muted() { return Theme.color(0xFFC795BF); }
+    // The theme's colors, see Shade
+    private static int pink() { return Shade.ACCENT.get(); }
+    private static int ink() { return Shade.INK.get(); }
+    private static int pale() { return Shade.INK_SOFT.get(); }
+    private static int muted() { return Shade.INK_MUTED.get(); }
+    private static int chosen() { return Shade.CHOSEN.get(); }
 
     private static int tabY(int i) {
         return i == PROFILES ? H - 36 : 10 + i * 27; // Profiles sits at the bottom
@@ -169,27 +171,28 @@ public class MenuScreen extends Screen {
             box(ctx, -3, -3, W + 6, H + 6, WHITE);
             box(ctx, -1, -1, W + 2, H + 2, pink());
         }
-        box(ctx, 2, 2, W - 4, H - 4, Theme.color(0xFF3A1F3C));
+        box(ctx, 2, 2, W - 4, H - 4, Shade.PANEL.get());
+        if (!Config.legacyMenu) streaks(ctx);
 
         for (int i = 0; i < TABS.length; i++) {
             int y = tabY(i);
             boolean selected = i == tab;
             boolean hover = inside(mx, my, 8, y, 100, 23);
-            if (selected) box(ctx, 8, y, 100, 23, WHITE);
-            box(ctx, 9, y + 1, 98, 21, Theme.color(selected ? 0xFF261328 : hover ? 0xFF4D2A50 : 0xFF2F1931));
-            int color = selected ? WHITE : muted();
+            if (selected) box(ctx, 8, y, 100, 23, chosen());
+            box(ctx, 9, y + 1, 98, 21, (selected ? Shade.TAB_CHOSEN : hover ? Shade.TAB_HOVER : Shade.TAB).get());
+            int color = selected ? ink() : muted();
             icon(ctx, ICONS[i], 16, y + 8, color);
             textFit(ctx, TABS[i], 30, y + 8, 1f, 74, color);
         }
 
-        box(ctx, 116, 8, W - 124, H - 16, Theme.color(0xFF261328));
+        box(ctx, 116, 8, W - 124, H - 16, Shade.CONTENT.get());
         if (tab == 0 && settingsOpen && picking) {
             int size = pickHandle();
-            box(ctx, W - 14, BAR_Y, 3, BAR_H, Theme.color(0xFF4D2A50));
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             int offset = pickMax() == 0 ? 0 : Math.round(pickScroll / pickMax() * (BAR_H - size));
             box(ctx, W - 14, BAR_Y + offset, 3, size, pink());
         } else if (tab == 0 && !settingsOpen) { // scroll bar: dark track, pink handle
-            box(ctx, W - 14, BAR_Y, 3, BAR_H, Theme.color(0xFF4D2A50));
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             box(ctx, W - 14, BAR_Y + Math.round(scroll / maxScroll() * (BAR_H - handle())), 3, handle(), pink());
         } else {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, pink());
@@ -220,7 +223,7 @@ public class MenuScreen extends Screen {
         }
         ctx.getMatrices().popMatrix();
 
-        text(ctx, VERSION, 5, height - 11, 1f, WHITE); // bottom left of the screen
+        ctx.drawText(textRenderer, Theme.text(VERSION), 5, height - 11, faded(WHITE), true); // bottom left of the screen
 
         // Back arrow, top left of the screen
         for (int i = 0; i < 12; i++) {
@@ -231,11 +234,26 @@ public class MenuScreen extends Screen {
         }
     }
 
-    /** Clips a list to its panel. Done without the scaling, in plain screen coordinates. */
-    private void clip(DrawContext ctx, int from, int to) {
+    /** Diagonal scribbles like the icon's, over the whole window. */
+    private void streaks(DrawContext ctx) {
+        clip(ctx, 4, 4, W - 4, H - 4);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().rotate(0.6f); // leaning right, like the icon's
+        int[][] strokes = {{-40, 22}, {12, 9}, {58, 30}, {104, 12}, {150, 24}, {196, 8}, {226, 28}, {290, 14}, {330, 26}, {392, 10}, {428, 24}, {480, 16}};
+        for (int[] stroke : strokes) fill(ctx, stroke[0], -300, stroke[0] + stroke[1], 500, Shade.STREAK.get());
         ctx.getMatrices().popMatrix();
-        ctx.enableScissor((int) Math.ceil(left + 116 * scale), (int) Math.ceil(top + from * scale),
-                (int) (left + (W - 16) * scale), (int) (top + to * scale));
+        ctx.disableScissor();
+    }
+
+    private void clip(DrawContext ctx, int from, int to) {
+        clip(ctx, 116, from, W - 16, to);
+    }
+
+    /** Draws only inside this part of the window. Done without the scaling, in plain screen coordinates. */
+    private void clip(DrawContext ctx, int fromX, int from, int toX, int to) {
+        ctx.getMatrices().popMatrix();
+        ctx.enableScissor((int) Math.ceil(left + fromX * scale), (int) Math.ceil(top + from * scale),
+                (int) (left + toX * scale), (int) (top + to * scale));
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(left, top);
         ctx.getMatrices().scale(scale, scale);
@@ -307,13 +325,13 @@ public class MenuScreen extends Screen {
             return;
         }
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, WHITE);
+        textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, ink());
         button(ctx, "All", 306, 16, 50, mx, my);
         button(ctx, "None", 362, 16, 56, mx, my);
         box(ctx, 124, 40, 294, 18, pink());
-        box(ctx, 125, 41, 292, 16, Theme.color(0xFF261328));
+        box(ctx, 125, 41, 292, 16, Shade.FIELD.get());
         String hint = picked.marks == null ? "Type to search" : "Type to search. Click a color to change it.";
-        textFit(ctx, search.isEmpty() ? hint : search + "_", 130, 45, 1f, 282, search.isEmpty() ? muted() : WHITE);
+        textFit(ctx, search.isEmpty() ? hint : search + "_", 130, 45, 1f, 282, search.isEmpty() ? muted() : ink());
 
         List<Entry> list = found();
         if (list.isEmpty()) centered(ctx, "Nothing found", 271, 90, 290, muted());
@@ -325,13 +343,13 @@ public class MenuScreen extends Screen {
             Entry entry = list.get(i);
             boolean on = picked.has(entry.id), color = on && picked.marks != null;
             box(ctx, x, y, CELL_W, PICK_ROW - 2,
-                    Theme.color(inside && inside(mx, my, x, y, CELL_W, PICK_ROW - 2) ? 0xFF3A1F3C : 0xFF2F1931));
-            box(ctx, x + 4, y + 4, 10, 10, on ? WHITE : muted());
-            box(ctx, x + 5, y + 5, 8, 8, on ? pink() : Theme.color(0xFF261328));
-            textFit(ctx, entry.name, x + 20, y + 5, 1f, CELL_W - (color ? 50 : 26), on ? WHITE : muted());
+                    (inside && inside(mx, my, x, y, CELL_W, PICK_ROW - 2) ? Shade.ROW_HOVER : Shade.ROW).get());
+            box(ctx, x + 4, y + 4, 10, 10, on ? chosen() : muted());
+            box(ctx, x + 5, y + 5, 8, 8, (on ? Shade.ON : Shade.FIELD).get());
+            textFit(ctx, entry.name, x + 20, y + 5, 1f, CELL_W - (color ? 50 : 26), on ? ink() : muted());
             if (color) {
                 boolean hover = inside && inside(mx, my, x + CELL_W - 25, y, 25, PICK_ROW - 2);
-                box(ctx, x + CELL_W - 23, y + 3, 19, 12, hover ? WHITE : muted());
+                box(ctx, x + CELL_W - 23, y + 3, 19, 12, hover ? chosen() : muted());
                 box(ctx, x + CELL_W - 22, y + 4, 17, 10, 0xFF000000 | picked.marks.all.get(entry.id).color);
             }
         }
@@ -379,20 +397,20 @@ public class MenuScreen extends Screen {
     private void colorPage(DrawContext ctx, int mx, int my) {
         Marks.Mark mark = picked.marks.all.get(coloring);
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, picked.name(coloring), 150, 20, 1.25f, 220, WHITE);
-        box(ctx, 384, 15, 34, 20, WHITE);
+        textFit(ctx, picked.name(coloring), 150, 20, 1.25f, 220, ink());
+        box(ctx, 384, 15, 34, 20, chosen());
         box(ctx, 385, 16, 32, 18, 0xFF000000 | mark.color);
         text(ctx, "Color", 126, 48, 1f, pale());
         for (int i = 0; i < Marks.COLORS.length; i++) {
             int x = 126 + i * 34;
-            if (mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, WHITE);
+            if (mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, chosen());
             box(ctx, x, 64, 20, 20, 0xFF000000 | Marks.COLORS[i]);
         }
         for (int i = 0; i < HUE_W; i++) { // any color
             fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | hue(i * 360 / HUE_W));
         }
         if (!picked.blocks) return;
-        textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, WHITE);
+        textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, ink());
         button(ctx, mark.tracer ? "ON" : "OFF", 310, 124, 108, mx, my);
     }
 
@@ -418,9 +436,9 @@ public class MenuScreen extends Screen {
 
     /** A row with a button that opens a list to pick from. */
     private void pickRow(DrawContext ctx, String label, Picks picks, int y, int mx, int my) {
-        textFit(ctx, label, 126, y + 5, 1f, 150, WHITE);
+        textFit(ctx, label, 126, y + 5, 1f, 150, ink());
         button(ctx, "", 290, y, 108, mx, my);
-        textFit(ctx, picks.summary(), 296, y + 5, 1f, 84, WHITE);
+        textFit(ctx, picks.summary(), 296, y + 5, 1f, 84, ink());
         for (int i = 0; i < 4; i++) fill(ctx, 384 + i, y + 7 + i, 391 - i, y + 8 + i, pink()); // down arrow
     }
 
@@ -498,12 +516,12 @@ public class MenuScreen extends Screen {
     private void moduleRow(DrawContext ctx, int i, String name, boolean on, int mx, int my) {
         int x = cellX(i), y = cellY(i);
         box(ctx, x, y, CELL_W, CELL_H,
-                Theme.color(inside(mx, my, x, y, CELL_W, CELL_H) ? 0xFF3A1F3C : 0xFF2F1931));
-        box(ctx, x + 5, y + 4, 4, 20, on ? pink() : WHITE);
-        textFit(ctx, name, x + 15, y + 9, 1.5f, CELL_W - 43, WHITE);
+                (inside(mx, my, x, y, CELL_W, CELL_H) ? Shade.ROW_HOVER : Shade.ROW).get());
+        box(ctx, x + 5, y + 4, 4, 20, (on ? Shade.ON : Shade.OFF).get());
+        textFit(ctx, name, x + 15, y + 9, 1.5f, CELL_W - 43, ink());
         int gx = x + CELL_W - 23, gy = y + 6;
-        box(ctx, gx, gy, 17, 17, inside(mx, my, gx, gy, 17, 17) ? pink() : Theme.color(0xFF4D2A50));
-        icon(ctx, GEAR, gx + 4, gy + 4, WHITE);
+        box(ctx, gx, gy, 17, 17, inside(mx, my, gx, gy, 17, 17) ? pink() : Shade.GROOVE.get());
+        icon(ctx, GEAR, gx + 4, gy + 4, ink());
     }
 
     private int fitPercent() {
@@ -547,7 +565,7 @@ public class MenuScreen extends Screen {
     /** How long an animation takes, in seconds. */
     private void time(DrawContext ctx, int ms, int y, int mx, int my) {
         button(ctx, "-", 310, y, 18, mx, my);
-        centered(ctx, ms / 1000.0 + "s", 364, y + 5, 66, WHITE);
+        centered(ctx, ms / 1000.0 + "s", 364, y + 5, 66, ink());
         button(ctx, "+", 400, y, 18, mx, my);
     }
 
@@ -559,11 +577,11 @@ public class MenuScreen extends Screen {
 
     /** One of several choices, with a white border when it's the chosen one. */
     private void option(DrawContext ctx, String label, int x, int y, boolean selected, int mx, int my) {
-        box(ctx, x, y, 94, 20, selected ? WHITE : pink());
+        box(ctx, x, y, 94, 20, selected ? chosen() : pink());
         int b = selected ? 2 : 1;
         box(ctx, x + b, y + b, 94 - 2 * b, 20 - 2 * b,
-                Theme.color(inside(mx, my, x, y, 94, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
-        centered(ctx, label, x + 47, y + 6, 84, WHITE);
+                (inside(mx, my, x, y, 94, 20) ? Shade.BUTTON_HOVER : Shade.BUTTON).get());
+        centered(ctx, label, x + 47, y + 6, 84, ink());
     }
 
     private void configClick(int mx, int my) {
@@ -604,19 +622,19 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < Theme.FONTS.length; i++) {
             int x = 124 + (i % 3) * 100, y = 28 + (i / 3) * 24;
             boolean selected = Theme.FONTS[i].equals(Config.font);
-            box(ctx, x, y, 94, 20, selected ? WHITE : pink());
+            box(ctx, x, y, 94, 20, selected ? chosen() : pink());
             int b = selected ? 2 : 1;
             box(ctx, x + b, y + b, 94 - 2 * b, 20 - 2 * b,
-                    Theme.color(inside(mx, my, x, y, 94, 20) ? 0xFF6A3466 : 0xFF3A1F3C));
+                    (inside(mx, my, x, y, 94, 20) ? Shade.BUTTON_HOVER : Shade.BUTTON).get());
             // each button is written in its own font
             Text label = Theme.apply(Text.literal(Theme.FONT_NAMES[i]), Theme.FONTS[i]);
-            ctx.drawText(textRenderer, label, x + (94 - textRenderer.getWidth(label)) / 2, y + 6, faded(WHITE), true);
+            ctx.drawText(textRenderer, label, x + (94 - textRenderer.getWidth(label)) / 2, y + 6, faded(ink()), Config.legacyMenu);
         }
 
         // In the middle of the window, so the buttons barely move as it resizes
         textFit(ctx, "Window size", 126, 117, 1f, 70, pale());
         button(ctx, "-", 200, 112, 18, mx, my);
-        centered(ctx, shownSize() + "%", 243, 117, 44, WHITE);
+        centered(ctx, shownSize() + "%", 243, 117, 44, ink());
         button(ctx, "+", 268, 112, 18, mx, my);
         if (Config.menuSize >= fitPercent() && fitPercent() < 150) {
             textFit(ctx, "Largest that fits your screen", 126, 136, 1f, 290, muted());
@@ -627,7 +645,7 @@ public class MenuScreen extends Screen {
             int x = 124 + i * 39, hue = Theme.PRESETS[i];
             boolean gray = hue < 0;
             boolean selected = gray ? Config.themeGray : !Config.themeGray && Config.themeHue == hue;
-            if (selected || inside(mx, my, x, 166, 18, 18)) box(ctx, x - 2, 164, 22, 22, WHITE);
+            if (selected || inside(mx, my, x, 166, 18, 18)) box(ctx, x - 2, 164, 22, 22, chosen());
             box(ctx, x, 166, 18, 18, Theme.shift(0xFFFF8AE6, gray ? Theme.PINK_HUE : hue, gray));
         }
         for (int i = 0; i < HUE_W; i++) { // any color
@@ -636,10 +654,12 @@ public class MenuScreen extends Screen {
         }
         if (!Config.themeGray) {
             int x = HUE_X + Config.themeHue * HUE_W / 360;
-            box(ctx, x - 2, HUE_Y - 2, 5, 14, WHITE);
+            box(ctx, x - 2, HUE_Y - 2, 5, 14, chosen());
         }
 
-        button(ctx, "Reset theme", 221, 216, 100, mx, my);
+        textFit(ctx, "Legacy menu", 126, 221, 1f, 70, pale());
+        button(ctx, Config.legacyMenu ? "ON" : "OFF", 200, 216, 60, mx, my);
+        button(ctx, "Reset theme", 318, 216, 100, mx, my);
     }
 
     private void themeClick(int mx, int my) {
@@ -668,7 +688,11 @@ public class MenuScreen extends Screen {
         } else if (inside(mx, my, 268, 112, 18, 18) && shown < fitPercent()) {
             Config.menuSize = Config.clamp((shown / 10 + 1) * 10, 60, 150);
             Config.save();
-        } else if (inside(mx, my, 221, 216, 100, 18)) {
+        } else if (inside(mx, my, 200, 216, 60, 18)) {
+            Config.legacyMenu = !Config.legacyMenu;
+            Config.save();
+        } else if (inside(mx, my, 318, 216, 100, 18)) {
+            Config.legacyMenu = false;
             Config.themeHue = Theme.PINK_HUE;
             Config.themeGray = false;
             Config.font = Config.DEFAULT_FONT;
@@ -804,7 +828,7 @@ public class MenuScreen extends Screen {
 
     private void settings(DrawContext ctx, int mx, int my) {
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, MODULES[module] + " SETTINGS", 150, 20, 1.25f, 268, WHITE);
+        textFit(ctx, MODULES[module] + " SETTINGS", 150, 20, 1.25f, 268, ink());
 
         if (module == FREECAM) {
             description(ctx, "Fly the camera while you stay still.",
@@ -839,7 +863,7 @@ public class MenuScreen extends Screen {
         } else if (module == XRAY) {
             description(ctx, "Makes every block invisible except ores.",
                     "Lower the transparency to keep the", "other blocks faintly visible.");
-            textFit(ctx, "Show liquids", 126, 121, 1f, 150, WHITE);
+            textFit(ctx, "Show liquids", 126, 121, 1f, 150, ink());
             button(ctx, Config.xrayLiquids ? "ON" : "OFF", 290, 116, 108, mx, my);
         } else if (module == REACH) {
             description(ctx, "Reach further than normal, in blocks.",
@@ -879,9 +903,9 @@ public class MenuScreen extends Screen {
                 description(ctx, "Fly like in creative: double-tap",
                         "Space to take off, Space up,", "Shift down.");
             }
-            textFit(ctx, "Instant fly", 126, 121, 1f, 150, WHITE);
+            textFit(ctx, "Instant fly", 126, 121, 1f, 150, ink());
             button(ctx, Config.flyInstant ? "ON" : "OFF", 290, 116, 108, mx, my);
-            textFit(ctx, "Legacy fly", 126, 145, 1f, 150, WHITE);
+            textFit(ctx, "Legacy fly", 126, 145, 1f, 150, ink());
             button(ctx, Config.flyLegacy ? "ON" : "OFF", 290, 140, 108, mx, my);
         }
 
@@ -889,14 +913,14 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < numbers.length; i++) stepper(ctx, numbers[i], 92 + i * 24, mx, my);
 
         int ky = keyY();
-        text(ctx, "Keybind", 126, ky + 5, 1f, WHITE);
+        text(ctx, "Keybind", 126, ky + 5, 1f, ink());
         button(ctx, "", 290, ky, 108, mx, my);
         if (listening) {
-            textFit(ctx, "Press a key...", 296, ky + 5, 1f, 98, WHITE);
+            textFit(ctx, "Press a key...", 296, ky + 5, 1f, 98, ink());
             textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
         } else {
             Text key = Theme.apply(moduleKey(module).getBoundKeyLocalizedText().copy(), Config.font);
-            ctx.drawText(textRenderer, key, 296, ky + 5, faded(WHITE), true);
+            ctx.drawText(textRenderer, key, 296, ky + 5, faded(ink()), Config.legacyMenu);
         }
     }
 
@@ -924,14 +948,14 @@ public class MenuScreen extends Screen {
 
     /** Minus and plus, with the number between them. Click the number to type one. */
     private void stepper(DrawContext ctx, Setting setting, int y, int mx, int my) {
-        textFit(ctx, setting.label, 126, y + 5, 1f, 150, WHITE);
+        textFit(ctx, setting.label, 126, y + 5, 1f, 150, ink());
         button(ctx, "-", 290, y, 18, mx, my);
         boolean editing = typing == setting;
         if (editing || inside(mx, my, 311, y, 66, 18)) {
-            box(ctx, 311, y, 66, 18, editing ? WHITE : muted());
-            box(ctx, 312, y + 1, 64, 16, Theme.color(0xFF261328));
+            box(ctx, 311, y, 66, 18, editing ? chosen() : muted());
+            box(ctx, 312, y + 1, 64, 16, Shade.FIELD.get());
         }
-        centered(ctx, editing ? typed + "_" : setting.shown(), 344, y + 5, 58, WHITE);
+        centered(ctx, editing ? typed + "_" : setting.shown(), 344, y + 5, 58, ink());
         button(ctx, "+", 380, y, 18, mx, my);
     }
 
@@ -956,8 +980,8 @@ public class MenuScreen extends Screen {
 
     private void button(DrawContext ctx, String label, int x, int y, int w, int mx, int my) {
         box(ctx, x, y, w, 18, pink());
-        box(ctx, x + 1, y + 1, w - 2, 16, Theme.color(inside(mx, my, x, y, w, 18) ? 0xFF6A3466 : 0xFF3A1F3C));
-        centered(ctx, label, x + w / 2, y + 5, w - 4, WHITE);
+        box(ctx, x + 1, y + 1, w - 2, 16, (inside(mx, my, x, y, w, 18) ? Shade.BUTTON_HOVER : Shade.BUTTON).get());
+        centered(ctx, label, x + w / 2, y + 5, w - 4, ink());
     }
 
     private void settingsClick(int mx, int my) {
@@ -1165,7 +1189,7 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(x, y);
         ctx.getMatrices().scale(size, size);
-        ctx.drawText(textRenderer, Theme.text(s), 0, 0, faded(color), true);
+        ctx.drawText(textRenderer, Theme.text(s), 0, 0, faded(color), Config.legacyMenu); // shadows only suit light text
         ctx.getMatrices().popMatrix();
     }
 

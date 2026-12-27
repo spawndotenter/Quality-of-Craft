@@ -161,6 +161,7 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("looks", this::looks);
             section("highlights", this::highlights);
             section("kill aura menu", () -> {
                 input.pressKey(MENU);
@@ -403,6 +404,48 @@ public class PlayTest implements FabricClientGameTest {
         input.pressKey(GLFW.GLFW_KEY_ENTER);
         game.waitTicks(1);
         return game.computeOnClient(mc -> Config.moveSpeed);
+    }
+
+    /** Nothing to check, only pictures of the menu's colors. */
+    private void looks() {
+        on(() -> { Speed.active = Esp.active = Jesus.active = true; });
+        input.pressKey(G);
+        game.waitTicks(2);
+        input.pressKey(G);
+        game.waitTicks(2);
+        game.takeScreenshot("look-toast");
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(20);
+        game.waitTicks(1);
+        game.takeScreenshot("look-modules");
+        clickMenu(50, 47);
+        game.takeScreenshot("look-theme");
+        clickMenu(50, 75);
+        game.takeScreenshot("look-config");
+        clickMenu(50, 20);
+        input.scroll(-15);
+        game.waitTicks(1);
+        clickMenu(403, 32); // Kill Aura
+        game.takeScreenshot("look-settings");
+        clickMenu(340, 149);
+        game.takeScreenshot("look-list");
+        clickMenu(50, 47);
+        for (int hue : new int[] {215, 38, -1}) {
+            on(() -> { Config.themeGray = hue < 0; if (hue >= 0) Config.themeHue = hue; });
+            game.waitTicks(1);
+            game.takeScreenshot("look-hue" + hue);
+        }
+        clickMenu(230, 225);
+        on(() -> { Config.themeGray = false; Config.themeHue = Theme.PINK_HUE; });
+        game.waitTicks(1);
+        game.takeScreenshot("look-legacy");
+        check("legacy menu", game.computeOnClient(mc -> Config.legacyMenu), "");
+        clickMenu(230, 225);
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
     }
 
     private void highlights() {
