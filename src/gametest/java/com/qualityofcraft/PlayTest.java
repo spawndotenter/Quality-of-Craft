@@ -184,7 +184,6 @@ public class PlayTest implements FabricClientGameTest {
                     BlockEsp.marks.load("minecraft:deepslate_diamond_ore=55FFFF,minecraft:diamond_ore=55FFFF");
                     Config.menuSize = 200;
                 });
-                input.resizeWindow(1920, 1200);
                 game.waitTicks(3);
                 input.pressKey(MENU);
                 game.waitTicks(3);
@@ -677,6 +676,10 @@ public class PlayTest implements FabricClientGameTest {
         return gone;
     }
 
+    private String hands() {
+        return serverMe(p -> p.getMainHandStack().getItem() + " " + p.getOffHandStack().getItem()).replace("minecraft:", "");
+    }
+
     /** The kinds of mob that have lost health, in order. */
     private String hurt() {
         return server.computeOnServer(s -> {
@@ -776,16 +779,26 @@ public class PlayTest implements FabricClientGameTest {
         });
         section("auto totem", () -> {
             arena();
-            run("give @a totem_of_undying", "give @a totem_of_undying", "item replace entity @a weapon.offhand with torch 5");
+            run("give @a totem_of_undying", "give @a totem_of_undying", "item replace entity @a weapon.offhand with torch 5",
+                    "item replace entity @a weapon.mainhand with iron_sword");
+            run("item replace entity @a inventory.4 with totem_of_undying", "item replace entity @a inventory.9 with totem_of_undying");
             on(() -> AutoTotem.active = true);
             game.waitTicks(5);
+            String calm = hands();
+            if (dedicated) { // it can only see the hit coming
+                run("damage @a[limit=1] 17");
+                game.waitTicks(15);
+                check("Auto Totem goes in hand in danger", hands().equals("totem_of_undying torch"), hands());
+            }
             run("damage @a[limit=1] 100");
             game.waitTicks(25); // hurt again once the first hit's protection wears off
             run("damage @a[limit=1] 100");
             game.waitTicks(5);
-            boolean alive = serverMe(p -> p.isAlive());
-            check("Auto Totem saves you twice", alive, health());
-            run("effect clear @a");
+            check("Auto Totem saves you twice", serverMe(p -> p.isAlive()), health());
+            run("effect give @a instant_health 1 20 true");
+            game.waitTicks(20 + (dedicated ? 100 : 0));
+            check("and your items are back", calm.equals("iron_sword torch") && hands().equals(calm), calm + " / " + hands());
+            run("effect clear @a", "clear @a");
         });
         section("kill aura", () -> {
             arena();

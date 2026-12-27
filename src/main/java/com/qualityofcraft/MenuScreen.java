@@ -873,8 +873,8 @@ public class MenuScreen extends Screen {
                     "the entities you pick, as if they", "were bigger.");
             pickRow(ctx, "Entity whitelist", HITBOX_PICKS, 116, mx, my);
         } else if (module == AUTO_TOTEM) {
-            description(ctx, "Keeps a totem in your offhand, so it",
-                    "saves you when you would die. Swaps the", "next one in when it's used up.");
+            description(ctx, "Puts a totem in your hand right before you",
+                    "die, then your item back. On servers it", "goes in when the next hit could kill you.");
         } else if (module == KILL_AURA) {
             description(ctx, "Attacks everything on your lists that's in",
                     "range, all around you, each time your", "weapon is charged. Skips your own pets.");
@@ -942,6 +942,7 @@ public class MenuScreen extends Screen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
+            case AUTO_TOTEM: return new Setting[] {Setting.TOTEM_HEARTS};
             default: return new Setting[0];
         }
     }
