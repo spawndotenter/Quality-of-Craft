@@ -62,6 +62,9 @@ public final class Config {
             hitboxScale = Double.parseDouble(p.getProperty("hitboxes.scale", "1.25"));
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
             Setting.limitAll();
+            for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
+                if (p.containsKey(key)) marks(key).load(p.getProperty(key));
+            }
             if (p.containsKey("killAura.first")) {
                 Hitboxes.fill(KillAura.first, java.util.Arrays.asList(p.getProperty("killAura.first").split(",")));
             }
@@ -113,6 +116,9 @@ public final class Config {
         p.setProperty("killAura.targets", Integer.toString(auraTargets));
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
+        for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
+            p.setProperty(key, marks(key).save());
+        }
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
         p.setProperty("menu.open", openAnimation);
@@ -132,6 +138,10 @@ public final class Config {
         } catch (IOException e) {
             System.err.println("[Quality of Craft] Could not save settings: " + e);
         }
+    }
+
+    private static Marks marks(String key) {
+        return key.startsWith("blockEsp") ? BlockEsp.marks : key.startsWith("esp") ? Esp.marks : Tracers.marks;
     }
 
     private static String animation(String name) {

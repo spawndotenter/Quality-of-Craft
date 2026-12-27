@@ -16,5 +16,8 @@
   "key.quality_of_craft.reach": "Reach",
   "key.quality_of_craft.hitboxes": "Hitboxes",
   "key.quality_of_craft.auto_totem": "Auto Totem",
-  "key.quality_of_craft.kill_aura": "Kill Aura"
+  "key.quality_of_craft.kill_aura": "Kill Aura",
+  "key.quality_of_craft.block_esp": "Block ESP",
+  "key.quality_of_craft.tracers": "Tracers",
+  "key.quality_of_craft.esp": "ESP"
 }

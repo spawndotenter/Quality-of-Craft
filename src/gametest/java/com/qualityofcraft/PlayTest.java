@@ -64,6 +64,7 @@ public class PlayTest implements FabricClientGameTest {
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
         if (XRay.active) XRay.toggle();
         Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
+        BlockEsp.active = Tracers.active = Esp.active = false;
         Config.auraTargets = 1;
         Config.flyLegacy = false;
         Config.critChance = 100;
@@ -160,6 +161,7 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("highlights", this::highlights);
             section("kill aura menu", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -401,6 +403,69 @@ public class PlayTest implements FabricClientGameTest {
         input.pressKey(GLFW.GLFW_KEY_ENTER);
         game.waitTicks(1);
         return game.computeOnClient(mc -> Config.moveSpeed);
+    }
+
+    private void highlights() {
+        arena();
+        run("fill -7 100 5 7 107 9 stone", "setblock -3 102 7 diamond_ore", "setblock -4 104 7 deepslate_diamond_ore",
+                "setblock 3 102 7 chest", "summon cow 0.5 100 11.0 {NoAI:1b,Silent:1b}",
+                "summon husk 4.5 100 11.0 {NoAI:1b,Silent:1b}", "summon cow 2.5 100 -5.0 {NoAI:1b,Silent:1b}");
+        look(0, -5);
+        on(() -> {
+            BlockEsp.marks.load("minecraft:diamond_ore=55FFFF+,minecraft:deepslate_diamond_ore=5588FF,minecraft:chest=FFAA33");
+            Esp.marks.load("minecraft:cow=55FF55,minecraft:husk=FF5555");
+            Tracers.marks.load("minecraft:cow=FFFF55,minecraft:husk=FF55CC");
+            BlockEsp.toggle();
+            Esp.toggle();
+            Tracers.toggle();
+        });
+        game.waitTicks(60);
+        int blocks = game.computeOnClient(mc -> BlockEsp.shown.size());
+        game.takeScreenshot("highlights");
+        run("setblock 3 102 7 stone", "setblock 2 105 5 diamond_ore", "setblock 1 105 5 diamond_ore");
+        game.waitTicks(60);
+        int after = game.computeOnClient(mc -> BlockEsp.shown.size());
+        check("Block ESP finds blocks and keeps up", blocks == 3 && after == 4, blocks + " -> " + after);
+        on(() -> { Esp.toggle(); Tracers.toggle(); BlockEsp.marks.add("minecraft:stone"); });
+        long start = System.nanoTime();
+        game.waitTicks(100);
+        check("lots of blocks stay fast", game.computeOnClient(mc -> BlockEsp.shown.size()) == 1000,
+                game.computeOnClient(mc -> BlockEsp.shown.size()) + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        on(() -> { BlockEsp.marks.load("minecraft:diamond_ore=55FFFF+"); BlockEsp.toggle(); });
+
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 20);
+        input.scroll(-20);
+        game.waitTicks(1);
+        clickMenu(253, 32); // the last module, alone on the top row
+        game.takeScreenshot("settings-esp");
+        clickMenu(133, 25);
+        input.scroll(2); // Block ESP is one row up
+        game.waitTicks(1);
+        clickMenu(253, 32);
+        clickMenu(340, 101);
+        game.takeScreenshot("block-list");
+        input.typeChars("gold ore");
+        game.waitTicks(1);
+        clickMenu(180, 73);
+        game.takeScreenshot("block-search");
+        clickMenu(257, 73); // its color
+        clickMenu(272, 74); // the fifth swatch
+        clickMenu(364, 133);
+        game.takeScreenshot("block-color");
+        check("picking a block, its color and tracer", game.computeOnClient(mc -> BlockEsp.marks.save())
+                .contains("gold_ore=55FFFF+"), game.computeOnClient(mc -> BlockEsp.marks.save()));
+        on(() -> {
+            BlockEsp.marks.load("minecraft:deepslate_diamond_ore=55FFFF,minecraft:diamond_ore=55FFFF");
+            Esp.marks.load("minecraft:player=FF5555");
+            Tracers.marks.load("minecraft:player=FF5555");
+            Config.save();
+        });
+        for (int i = 0; i < 4; i++) {
+            input.pressKey(ESC);
+            game.waitTicks(1);
+        }
     }
 
     private void limits() {

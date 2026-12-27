@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.input.CharInput;
+import net.minecraft.block.Block;
 import net.minecraft.entity.EntityType;
 import net.minecraft.registry.Registries;
 import net.minecraft.client.input.KeyInput;
@@ -40,11 +40,13 @@ public class MenuScreen extends Screen {
     private static final String[] MODULES = {"FREECAM", "SPEED", "AUTO STEP", "FLY", "JESUS", "NO FALL DAMAGE",
         "AUTO SWING", "CRITICAL",
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
-        "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA"};
+        "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
+        "BLOCK ESP", "TRACERS", "ESP"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
-            XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15;
+            XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
+            BLOCK_ESP = 16, TRACERS = 17, ESP = 18;
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
@@ -69,10 +71,18 @@ public class MenuScreen extends Screen {
     private static float scroll; // how far down the module list is
     private boolean settingsOpen;
     private int module; // whose settings are open, an index into MODULES
-    // The entity list in the Hitboxes settings
+    // The list of blocks or entities that some settings open
     private static final int PICK_Y = 64, PICK_ROW = 20;
-    private List<EntityType<?>> allEntities; // the ones you picked first, then by name
-    private Set<String> picked = Hitboxes.targets; // the list being changed
+    private static final Picks HITBOX_PICKS = new Picks(Hitboxes.targets), AURA_FIRST = new Picks(KillAura.first),
+            AURA_PICKS = new Picks(KillAura.whitelist), BLOCK_PICKS = new Picks(BlockEsp.marks, true),
+            TRACER_PICKS = new Picks(Tracers.marks, false), ESP_PICKS = new Picks(Esp.marks, false);
+
+    private record Entry(String id, String name, String lower) {}
+
+    private List<Entry> entries, found; // everything, and what matches the search
+    private Picks picked = HITBOX_PICKS; // the list being changed
+    private String coloring; // the id whose color is being changed, or null
+    private boolean draggingColor;
     private boolean picking, draggingPick;
     private String search = "";
     private float pickScroll;
@@ -231,23 +241,36 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().scale(scale, scale);
     }
 
-    /** The entities that match the search, sorted by name. */
-    private List<EntityType<?>> found() {
-        if (allEntities == null) {
-            List<EntityType<?>> list = new ArrayList<>();
-            for (EntityType<?> type : Registries.ENTITY_TYPE) list.add(type);
-            Comparator<EntityType<?>> byName = Comparator.comparing(type -> type.getName().getString());
-            list.sort(Comparator.comparing((EntityType<?> type) -> !picked.contains(Hitboxes.id(type)))
-                    .thenComparing(byName));
-            allEntities = list;
+    /** What matches the search: the ones you picked first, then by name. */
+    private List<Entry> found() {
+        if (entries == null) {
+            entries = new ArrayList<>();
+            if (picked.blocks) {
+                for (Block block : Registries.BLOCK) {
+                    if (!block.getDefaultState().isAir()) addEntry(Picks.id(block));
+                }
+            } else {
+                for (EntityType<?> type : Registries.ENTITY_TYPE) addEntry(Picks.id(type));
+            }
+            entries.sort(Comparator.comparing((Entry entry) -> !picked.has(entry.id)).thenComparing(Entry::name));
         }
-        if (search.isEmpty()) return allEntities;
-        String wanted = search.toLowerCase(Locale.ROOT);
-        List<EntityType<?>> list = new ArrayList<>();
-        for (EntityType<?> type : allEntities) {
-            if (type.getName().getString().toLowerCase(Locale.ROOT).contains(wanted)) list.add(type);
+        if (found == null) {
+            String wanted = search.toLowerCase(Locale.ROOT);
+            found = new ArrayList<>(entries);
+            found.removeIf(entry -> !entry.lower.contains(wanted));
         }
-        return list;
+        return found;
+    }
+
+    private void addEntry(String id) {
+        String name = picked.name(id);
+        entries.add(new Entry(id, name, name.toLowerCase(Locale.ROOT)));
+    }
+
+    private void search(String text) {
+        search = text;
+        found = null;
+        pickScroll = 0;
     }
 
     private int pickMax() {
@@ -273,85 +296,137 @@ public class MenuScreen extends Screen {
 
     private void openPicker(boolean open) {
         picking = open;
-        allEntities = null; // sort again
-        search = "";
-        pickScroll = 0;
+        entries = null; // sort again
+        coloring = null;
+        search("");
     }
 
     private void picker(DrawContext ctx, int mx, int my) {
+        if (coloring != null) {
+            colorPage(ctx, mx, my);
+            return;
+        }
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, "WHICH ENTITIES", 150, 20, 1.25f, 140, WHITE);
+        textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, WHITE);
         button(ctx, "All", 306, 16, 50, mx, my);
         button(ctx, "None", 362, 16, 56, mx, my);
         box(ctx, 124, 40, 294, 18, pink());
         box(ctx, 125, 41, 292, 16, Theme.color(0xFF261328));
-        textFit(ctx, search.isEmpty() ? "Type to search" : search + "_", 130, 45, 1f, 282,
-                search.isEmpty() ? muted() : WHITE);
+        String hint = picked.marks == null ? "Type to search" : "Type to search. Click a color to change it.";
+        textFit(ctx, search.isEmpty() ? hint : search + "_", 130, 45, 1f, 282, search.isEmpty() ? muted() : WHITE);
 
-        List<EntityType<?>> list = found();
+        List<Entry> list = found();
         if (list.isEmpty()) centered(ctx, "Nothing found", 271, 90, 290, muted());
         clip(ctx, PICK_Y, H - 10);
         boolean inside = my >= PICK_Y && my < H - 10;
         for (int i = 0; i < list.size(); i++) {
             int x = cellX(i), y = pickY(i);
             if (y + PICK_ROW <= PICK_Y || y >= H - 10) continue;
-            boolean on = picked.contains(Hitboxes.id(list.get(i)));
+            Entry entry = list.get(i);
+            boolean on = picked.has(entry.id), color = on && picked.marks != null;
             box(ctx, x, y, CELL_W, PICK_ROW - 2,
                     Theme.color(inside && inside(mx, my, x, y, CELL_W, PICK_ROW - 2) ? 0xFF3A1F3C : 0xFF2F1931));
             box(ctx, x + 4, y + 4, 10, 10, on ? WHITE : muted());
             box(ctx, x + 5, y + 5, 8, 8, on ? pink() : Theme.color(0xFF261328));
-            textFit(ctx, list.get(i).getName().getString(), x + 20, y + 5, 1f, CELL_W - 26, on ? WHITE : muted());
+            textFit(ctx, entry.name, x + 20, y + 5, 1f, CELL_W - (color ? 50 : 26), on ? WHITE : muted());
+            if (color) {
+                boolean hover = inside && inside(mx, my, x + CELL_W - 25, y, 25, PICK_ROW - 2);
+                box(ctx, x + CELL_W - 23, y + 3, 19, 12, hover ? WHITE : muted());
+                box(ctx, x + CELL_W - 22, y + 4, 17, 10, 0xFF000000 | picked.marks.all.get(entry.id).color);
+            }
         }
         ctx.disableScissor();
     }
 
     private void pickerClick(int mx, int my) {
-        List<EntityType<?>> list = found();
+        if (coloring != null) {
+            colorClick(mx, my);
+            return;
+        }
+        List<Entry> list = found();
         if (inside(mx, my, 124, 16, 18, 18)) {
             openPicker(false);
         } else if (inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
-            for (EntityType<?> type : list) picked.add(Hitboxes.id(type));
+            for (Entry entry : list) picked.set(entry.id, true);
             Config.save();
         } else if (inside(mx, my, 362, 16, 56, 18)) {
-            for (EntityType<?> type : list) picked.remove(Hitboxes.id(type));
+            for (Entry entry : list) picked.set(entry.id, false);
             Config.save();
         } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
             draggingPick = true;
             dragPick(my);
         } else if (my >= PICK_Y && my < H - 10) {
             for (int i = 0; i < list.size(); i++) {
-                if (!inside(mx, my, cellX(i), pickY(i), CELL_W, PICK_ROW - 2)) continue;
-                String id = Hitboxes.id(list.get(i));
-                if (!picked.remove(id)) picked.add(id);
+                int x = cellX(i), y = pickY(i);
+                if (!inside(mx, my, x, y, CELL_W, PICK_ROW - 2)) continue;
+                String id = list.get(i).id;
+                if (picked.marks != null && picked.has(id) && mx >= x + CELL_W - 25) {
+                    coloring = id;
+                    return;
+                }
+                picked.set(id, !picked.has(id));
                 Config.save();
                 return;
             }
         }
     }
 
-    /** A row with a button that opens a list of entities to pick from. */
-    private void entityRow(DrawContext ctx, String label, Set<String> chosen, int y, int mx, int my) {
+    private static int hue(int degrees) {
+        return java.awt.Color.HSBtoRGB(degrees / 360f, 0.7f, 1) & 0xFFFFFF;
+    }
+
+    /** The color of one picked block or entity, and for blocks whether it gets a tracer. */
+    private void colorPage(DrawContext ctx, int mx, int my) {
+        Marks.Mark mark = picked.marks.all.get(coloring);
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, picked.name(coloring), 150, 20, 1.25f, 220, WHITE);
+        box(ctx, 384, 15, 34, 20, WHITE);
+        box(ctx, 385, 16, 32, 18, 0xFF000000 | mark.color);
+        text(ctx, "Color", 126, 48, 1f, pale());
+        for (int i = 0; i < Marks.COLORS.length; i++) {
+            int x = 126 + i * 34;
+            if (mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, WHITE);
+            box(ctx, x, 64, 20, 20, 0xFF000000 | Marks.COLORS[i]);
+        }
+        for (int i = 0; i < HUE_W; i++) { // any color
+            fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | hue(i * 360 / HUE_W));
+        }
+        if (!picked.blocks) return;
+        textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, WHITE);
+        button(ctx, mark.tracer ? "ON" : "OFF", 310, 124, 108, mx, my);
+    }
+
+    private void colorClick(int mx, int my) {
+        Marks.Mark mark = picked.marks.all.get(coloring);
+        for (int i = 0; i < Marks.COLORS.length; i++) {
+            if (inside(mx, my, 126 + i * 34, 64, 20, 20)) mark.color = Marks.COLORS[i];
+        }
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            coloring = null;
+        } else if (inside(mx, my, HUE_X, 96, HUE_W, 16)) {
+            draggingColor = true;
+            dragColor(mx);
+        } else if (picked.blocks && inside(mx, my, 310, 124, 108, 18)) {
+            mark.tracer = !mark.tracer;
+        }
+        Config.save();
+    }
+
+    private void dragColor(int mx) {
+        picked.marks.all.get(coloring).color = hue(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
+    }
+
+    /** A row with a button that opens a list to pick from. */
+    private void pickRow(DrawContext ctx, String label, Picks picks, int y, int mx, int my) {
         textFit(ctx, label, 126, y + 5, 1f, 150, WHITE);
         button(ctx, "", 290, y, 108, mx, my);
-        textFit(ctx, summary(chosen), 296, y + 5, 1f, 84, WHITE);
+        textFit(ctx, picks.summary(), 296, y + 5, 1f, 84, WHITE);
         for (int i = 0; i < 4; i++) fill(ctx, 384 + i, y + 7 + i, 391 - i, y + 8 + i, pink()); // down arrow
     }
 
-    private void pick(Set<String> chosen) {
-        picked = chosen;
+    private void pick(Picks picks) {
+        picked = picks;
         openPicker(true);
-    }
-
-    private static String summary(Set<String> chosen) {
-        int count = chosen.size();
-        if (count == 0) return "None";
-        if (count > 1) return count + " kinds";
-        for (EntityType<?> type : Registries.ENTITY_TYPE) {
-            if (chosen.contains(Hitboxes.id(type))) {
-                return type == EntityType.PLAYER ? "Players" : type.getName().getString();
-            }
-        }
-        return "1 kind";
     }
 
     @Override
@@ -363,10 +438,7 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (settingsOpen && picking) {
-            if (input.isValidChar() && search.length() < 24) {
-                search += input.asString();
-                pickScroll = 0;
-            }
+            if (coloring == null && input.isValidChar() && search.length() < 24) search(search + input.asString());
             return true;
         }
         return super.charTyped(input);
@@ -612,6 +684,11 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (draggingColor) {
+            layout();
+            dragColor((int) ((click.x() - left) / scale));
+            return true;
+        }
         if (draggingPick) {
             layout();
             dragPick((click.y() - top) / scale);
@@ -632,6 +709,11 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (draggingColor) {
+            draggingColor = false;
+            Config.save();
+            return true;
+        }
         if (draggingPick) {
             draggingPick = false;
             return true;
@@ -665,6 +747,9 @@ public class MenuScreen extends Screen {
             case HITBOXES: return Hitboxes.active;
             case AUTO_TOTEM: return AutoTotem.active;
             case KILL_AURA: return KillAura.active;
+            case BLOCK_ESP: return BlockEsp.active;
+            case TRACERS: return Tracers.active;
+            case ESP: return Esp.active;
             default: return Fly.active;
         }
     }
@@ -686,6 +771,9 @@ public class MenuScreen extends Screen {
             case HITBOXES: Hitboxes.toggle(); break;
             case AUTO_TOTEM: AutoTotem.toggle(); break;
             case KILL_AURA: KillAura.toggle(); break;
+            case BLOCK_ESP: BlockEsp.toggle(); break;
+            case TRACERS: Tracers.toggle(); break;
+            case ESP: Esp.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -707,6 +795,9 @@ public class MenuScreen extends Screen {
             case HITBOXES: return QualityOfCraft.hitboxesKey;
             case AUTO_TOTEM: return QualityOfCraft.autoTotemKey;
             case KILL_AURA: return QualityOfCraft.killAuraKey;
+            case BLOCK_ESP: return QualityOfCraft.blockEspKey;
+            case TRACERS: return QualityOfCraft.tracersKey;
+            case ESP: return QualityOfCraft.espKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -756,15 +847,27 @@ public class MenuScreen extends Screen {
         } else if (module == HITBOXES) {
             description(ctx, "Your aim still counts a little outside",
                     "the entities you pick, as if they", "were bigger.");
-            entityRow(ctx, "Entity whitelist", Hitboxes.targets, 116, mx, my);
+            pickRow(ctx, "Entity whitelist", HITBOX_PICKS, 116, mx, my);
         } else if (module == AUTO_TOTEM) {
             description(ctx, "Keeps a totem in your offhand, so it",
                     "saves you when you would die. Swaps the", "next one in when it's used up.");
         } else if (module == KILL_AURA) {
             description(ctx, "Attacks everything on your lists that's in",
                     "range, all around you, each time your", "weapon is charged. Skips your own pets.");
-            entityRow(ctx, "Target first", KillAura.first, 116, mx, my);
-            entityRow(ctx, "Entity whitelist", KillAura.whitelist, 140, mx, my);
+            pickRow(ctx, "Target first", AURA_FIRST, 116, mx, my);
+            pickRow(ctx, "Entity whitelist", AURA_PICKS, 140, mx, my);
+        } else if (module == BLOCK_ESP) {
+            description(ctx, "Highlights the blocks you pick through",
+                    "walls. Each has its own color, and a", "tracer leading to it if you like.");
+            pickRow(ctx, "Blocks", BLOCK_PICKS, 92, mx, my);
+        } else if (module == TRACERS) {
+            description(ctx, "Draws a line from your crosshair to the",
+                    "entities you pick, each in its own color.", "");
+            pickRow(ctx, "Entities", TRACER_PICKS, 92, mx, my);
+        } else if (module == ESP) {
+            description(ctx, "Highlights the hitboxes of the entities",
+                    "you pick through walls, each in its own", "color.");
+            pickRow(ctx, "Entities", ESP_PICKS, 92, mx, my);
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -882,11 +985,13 @@ public class MenuScreen extends Screen {
             Config.save();
             if (XRay.active) XRay.rebuild();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
-            pick(Hitboxes.targets);
+            pick(HITBOX_PICKS);
+        } else if (module >= BLOCK_ESP && inside(mx, my, 290, 92, 108, 18)) {
+            pick(module == BLOCK_ESP ? BLOCK_PICKS : module == TRACERS ? TRACER_PICKS : ESP_PICKS);
         } else if (module == KILL_AURA && inside(mx, my, 290, 116, 108, 18)) {
-            pick(KillAura.first);
+            pick(AURA_FIRST);
         } else if (module == KILL_AURA && inside(mx, my, 290, 140, 108, 18)) {
-            pick(KillAura.whitelist);
+            pick(AURA_PICKS);
         } else if (module == FLY && inside(mx, my, 290, 116, 108, 18)) {
             Config.flyInstant = !Config.flyInstant;
             Fly.restart();
@@ -923,7 +1028,9 @@ public class MenuScreen extends Screen {
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
-                if (settingsOpen && picking) {
+                if (settingsOpen && picking && coloring != null) {
+                    coloring = null;
+                } else if (settingsOpen && picking) {
                     openPicker(false);
                 } else if (settingsOpen) {
                     settingsOpen = false;
@@ -993,10 +1100,13 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (settingsOpen && picking) {
+            if (coloring != null) {
+                if (key.key() == 256) coloring = null; // Esc goes back to the list
+                return true;
+            }
             if (key.key() == 256) openPicker(false); // Esc
             if (key.key() == 259 && !search.isEmpty()) { // Backspace
-                search = search.substring(0, search.length() - 1);
-                pickScroll = 0;
+                search(search.substring(0, search.length() - 1));
             }
             return true;
         }
