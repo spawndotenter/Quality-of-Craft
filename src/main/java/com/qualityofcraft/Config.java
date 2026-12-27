@@ -16,6 +16,11 @@ public final class Config {
     public static int flySpeed = 1; // times creative flying speed
     public static int critChance = 100; // percent
     public static int mineSpeed = 5;     // times the normal mining speed
+    public static int xrayTransparency = 100;  // percent, how see-through ordinary blocks are
+    public static boolean xrayLiquids = true;
+    public static double entityReach = 1;      // extra blocks
+    public static double blockReach = 2;
+    public static double hitboxScale = 1.25;
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
@@ -41,6 +46,13 @@ public final class Config {
             flySpeed = clamp(Integer.parseInt(p.getProperty("fly.speed", "1")), 1, 10);
             critChance = clamp(Integer.parseInt(p.getProperty("critical.chance", "100")), 0, 100);
             mineSpeed = clamp(Integer.parseInt(p.getProperty("speedMine.speed", "5")), 1, 20);
+            xrayTransparency = clamp(Integer.parseInt(p.getProperty("xray.transparency", "100")), 0, 100);
+            xrayLiquids = Boolean.parseBoolean(p.getProperty("xray.liquids", "true"));
+            entityReach = clampStep(Double.parseDouble(p.getProperty("reach.entity", "1")), 0, 10);
+            blockReach = clampStep(Double.parseDouble(p.getProperty("reach.block", "2")), 0, 10);
+            hitboxScale = clampStep(Double.parseDouble(p.getProperty("hitboxes.scale", "1.25")), 1, 3);
+            Hitboxes.setTargets(java.util.Arrays.asList(
+                    p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
             flyInstant = Boolean.parseBoolean(p.getProperty("fly.instant", "true"));
             flyLegacy = Boolean.parseBoolean(p.getProperty("fly.legacy", "false"));
             themeHue = clamp(Integer.parseInt(
@@ -66,6 +78,12 @@ public final class Config {
         p.setProperty("fly.speed", Integer.toString(flySpeed));
         p.setProperty("critical.chance", Integer.toString(critChance));
         p.setProperty("speedMine.speed", Integer.toString(mineSpeed));
+        p.setProperty("xray.transparency", Integer.toString(xrayTransparency));
+        p.setProperty("xray.liquids", Boolean.toString(xrayLiquids));
+        p.setProperty("reach.entity", Double.toString(entityReach));
+        p.setProperty("reach.block", Double.toString(blockReach));
+        p.setProperty("hitboxes.scale", Double.toString(hitboxScale));
+        p.setProperty("hitboxes.entities", String.join(",", Hitboxes.targets));
         p.setProperty("fly.instant", Boolean.toString(flyInstant));
         p.setProperty("fly.legacy", Boolean.toString(flyLegacy));
         p.setProperty("theme.hue", Integer.toString(themeHue));
@@ -82,6 +100,11 @@ public final class Config {
 
     public static double clampMove(double value) {
         return Math.max(1.0, Math.min(30.0, value));
+    }
+
+    /** Kept to quarters, and between min and max. */
+    public static double clampStep(double value, double min, double max) {
+        return Math.max(min, Math.min(max, Math.round(value * 4) / 4.0));
     }
 
     public static int clamp(int value, int min, int max) {

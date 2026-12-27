@@ -11,5 +11,8 @@
   "key.quality_of_craft.air_jump": "Toggle Air Jump",
   "key.quality_of_craft.speed_mine": "Toggle Speed Mine",
   "key.quality_of_craft.packet_mine": "Toggle Packet Mine",
-  "key.category.quality_of_craft.main": "Quality of Craft"
+  "key.category.quality_of_craft.main": "Quality of Craft",
+  "key.quality_of_craft.xray": "X-Ray",
+  "key.quality_of_craft.reach": "Reach",
+  "key.quality_of_craft.hitboxes": "Hitboxes"
 }

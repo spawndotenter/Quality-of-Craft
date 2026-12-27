@@ -1,6 +1,13 @@
 package com.qualityofcraft;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.entity.EntityType;
+import net.minecraft.registry.Registries;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.gui.Click;
 import net.minecraft.text.Text;
@@ -30,10 +37,12 @@ public class MenuScreen extends Screen {
 
     private static final String[] MODULES = {"FREECAM", "SPEED", "AUTO STEP", "FLY", "JESUS", "NO FALL DAMAGE",
         "AUTO SWING", "CRITICAL",
-        "AIR JUMP", "SPEED MINE", "PACKET MINE"};
+        "AIR JUMP", "SPEED MINE", "PACKET MINE",
+        "X-RAY", "REACH", "HITBOXES"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
-            AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10;
+            AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
+            XRAY = 11, REACH = 12, HITBOXES = 13;
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = FabricLoader.getInstance().getModContainer("quality_of_craft")
@@ -45,6 +54,12 @@ public class MenuScreen extends Screen {
     private static float scroll; // how far down the module list is
     private boolean settingsOpen;
     private int module; // whose settings are open, an index into MODULES
+    // The entity list in the Hitboxes settings
+    private static final int PICK_Y = 64, PICK_ROW = 20;
+    private static List<EntityType<?>> allEntities; // by name
+    private boolean picking, draggingPick;
+    private String search = "";
+    private float pickScroll;
     private boolean listening; // waiting for a new keybind
     private float scale = 1, left, top;
 
@@ -103,7 +118,12 @@ public class MenuScreen extends Screen {
         }
 
         box(ctx, 116, 8, W - 124, H - 16, Theme.color(0xFF261328));
-        if (tab == 0 && !settingsOpen) { // scroll bar: dark track, pink handle
+        if (tab == 0 && settingsOpen && picking) {
+            int size = pickHandle();
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Theme.color(0xFF4D2A50));
+            int offset = pickMax() == 0 ? 0 : Math.round(pickScroll / pickMax() * (BAR_H - size));
+            box(ctx, W - 14, BAR_Y + offset, 3, size, pink());
+        } else if (tab == 0 && !settingsOpen) { // scroll bar: dark track, pink handle
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Theme.color(0xFF4D2A50));
             box(ctx, W - 14, BAR_Y + Math.round(scroll / maxScroll() * (BAR_H - handle())), 3, handle(), pink());
         } else {
@@ -114,16 +134,12 @@ public class MenuScreen extends Screen {
             themeTab(ctx, mx, my);
         } else if (tab == 2) {
             centered(ctx, "Nothing here yet", 271, H / 2 - 4, 250, muted());
+        } else if (settingsOpen && picking) {
+            picker(ctx, mx, my);
         } else if (settingsOpen) {
             settings(ctx, mx, my);
         } else {
-            // Clip the list to its panel. Done without the scaling, in plain screen coordinates.
-            ctx.getMatrices().popMatrix();
-            ctx.enableScissor((int) Math.ceil(left + 116 * scale), (int) Math.ceil(top + LIST_Y * scale),
-                    (int) (left + (W - 16) * scale), (int) (top + listBottom() * scale));
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(left, top);
-            ctx.getMatrices().scale(scale, scale);
+            clip(ctx, LIST_Y, listBottom());
             int hoverY = inList(my) ? my : -1000;
             for (int i = 0; i < MODULES.length; i++) {
                 if (cellY(i) + CELL_H > LIST_Y && cellY(i) < listBottom()) {
@@ -146,6 +162,135 @@ public class MenuScreen extends Screen {
         for (int i = 2; i < 11; i++) {
             ctx.fill(6 + i, 17 - i + 1, 7 + i, 17 + i, pink());
         }
+    }
+
+    /** Clips a list to its panel. Done without the scaling, in plain screen coordinates. */
+    private void clip(DrawContext ctx, int from, int to) {
+        ctx.getMatrices().popMatrix();
+        ctx.enableScissor((int) Math.ceil(left + 116 * scale), (int) Math.ceil(top + from * scale),
+                (int) (left + (W - 16) * scale), (int) (top + to * scale));
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(left, top);
+        ctx.getMatrices().scale(scale, scale);
+    }
+
+    /** The entities that match the search, sorted by name. */
+    private List<EntityType<?>> found() {
+        if (allEntities == null) {
+            List<EntityType<?>> list = new ArrayList<>();
+            for (EntityType<?> type : Registries.ENTITY_TYPE) list.add(type);
+            list.sort(Comparator.comparing(type -> type.getName().getString()));
+            allEntities = list;
+        }
+        if (search.isEmpty()) return allEntities;
+        String wanted = search.toLowerCase(Locale.ROOT);
+        List<EntityType<?>> list = new ArrayList<>();
+        for (EntityType<?> type : allEntities) {
+            if (type.getName().getString().toLowerCase(Locale.ROOT).contains(wanted)) list.add(type);
+        }
+        return list;
+    }
+
+    private int pickMax() {
+        return Math.max(0, (found().size() + 1) / 2 * PICK_ROW - (H - 10 - PICK_Y));
+    }
+
+    private int pickHandle() {
+        int view = H - 10 - PICK_Y;
+        return Math.max(12, BAR_H * view / (view + pickMax()));
+    }
+
+    private void pickScrollTo(double value) {
+        pickScroll = (float) Math.max(0, Math.min(pickMax(), value));
+    }
+
+    private void dragPick(double my) {
+        pickScrollTo((my - BAR_Y - pickHandle() / 2.0) / (BAR_H - pickHandle()) * pickMax());
+    }
+
+    private int pickY(int i) {
+        return PICK_Y + i / 2 * PICK_ROW - Math.round(pickScroll);
+    }
+
+    private void openPicker(boolean open) {
+        picking = open;
+        search = "";
+        pickScroll = 0;
+    }
+
+    private void picker(DrawContext ctx, int mx, int my) {
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, "WHICH ENTITIES", 150, 20, 1.25f, 140, WHITE);
+        button(ctx, "All", 306, 16, 50, mx, my);
+        button(ctx, "None", 362, 16, 56, mx, my);
+        box(ctx, 124, 40, 294, 18, pink());
+        box(ctx, 125, 41, 292, 16, Theme.color(0xFF261328));
+        textFit(ctx, search.isEmpty() ? "Type to search" : search + "_", 130, 45, 1f, 282,
+                search.isEmpty() ? muted() : WHITE);
+
+        List<EntityType<?>> list = found();
+        if (list.isEmpty()) centered(ctx, "Nothing found", 271, 90, 290, muted());
+        clip(ctx, PICK_Y, H - 10);
+        boolean inside = my >= PICK_Y && my < H - 10;
+        for (int i = 0; i < list.size(); i++) {
+            int x = cellX(i), y = pickY(i);
+            if (y + PICK_ROW <= PICK_Y || y >= H - 10) continue;
+            boolean on = Hitboxes.targets.contains(Hitboxes.id(list.get(i)));
+            box(ctx, x, y, CELL_W, PICK_ROW - 2,
+                    Theme.color(inside && inside(mx, my, x, y, CELL_W, PICK_ROW - 2) ? 0xFF3A1F3C : 0xFF2F1931));
+            box(ctx, x + 4, y + 4, 10, 10, on ? WHITE : muted());
+            box(ctx, x + 5, y + 5, 8, 8, on ? pink() : Theme.color(0xFF261328));
+            textFit(ctx, list.get(i).getName().getString(), x + 20, y + 5, 1f, CELL_W - 26, on ? WHITE : muted());
+        }
+        ctx.disableScissor();
+    }
+
+    private void pickerClick(int mx, int my) {
+        List<EntityType<?>> list = found();
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            openPicker(false);
+        } else if (inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
+            for (EntityType<?> type : list) Hitboxes.targets.add(Hitboxes.id(type));
+            Config.save();
+        } else if (inside(mx, my, 362, 16, 56, 18)) {
+            for (EntityType<?> type : list) Hitboxes.targets.remove(Hitboxes.id(type));
+            Config.save();
+        } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
+            draggingPick = true;
+            dragPick(my);
+        } else if (my >= PICK_Y && my < H - 10) {
+            for (int i = 0; i < list.size(); i++) {
+                if (!inside(mx, my, cellX(i), pickY(i), CELL_W, PICK_ROW - 2)) continue;
+                String id = Hitboxes.id(list.get(i));
+                if (!Hitboxes.targets.remove(id)) Hitboxes.targets.add(id);
+                Config.save();
+                return;
+            }
+        }
+    }
+
+    private static String targetsLabel() {
+        int count = Hitboxes.targets.size();
+        if (count == 0) return "None";
+        if (count > 1) return count + " kinds";
+        for (EntityType<?> type : Registries.ENTITY_TYPE) {
+            if (Hitboxes.targets.contains(Hitboxes.id(type))) {
+                return type == EntityType.PLAYER ? "Players" : type.getName().getString();
+            }
+        }
+        return "1 kind";
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (settingsOpen && picking) {
+            if (input.isValidChar() && search.length() < 24) {
+                search += input.asString();
+                pickScroll = 0;
+            }
+            return true;
+        }
+        return super.charTyped(input);
     }
 
     // Two modules per row
@@ -187,6 +332,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (tab == 0 && settingsOpen && picking) {
+            pickScrollTo(pickScroll - vertical * 18);
+            return true;
+        }
         if (tab == 0 && !settingsOpen) {
             scrollTo(scroll - vertical * 18);
             return true;
@@ -300,6 +449,11 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (draggingPick) {
+            layout();
+            dragPick((click.y() - top) / scale);
+            return true;
+        }
         if (draggingScroll) {
             layout();
             dragScroll((click.y() - top) / scale);
@@ -315,6 +469,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (draggingPick) {
+            draggingPick = false;
+            return true;
+        }
         if (draggingScroll) {
             draggingScroll = false;
             return true;
@@ -339,6 +497,9 @@ public class MenuScreen extends Screen {
             case AIR_JUMP: return AirJump.active;
             case SPEED_MINE: return SpeedMine.active;
             case PACKET_MINE: return PacketMine.active;
+            case XRAY: return XRay.active;
+            case REACH: return Reach.active;
+            case HITBOXES: return Hitboxes.active;
             default: return Fly.active;
         }
     }
@@ -355,6 +516,9 @@ public class MenuScreen extends Screen {
             case AIR_JUMP: AirJump.toggle(); break;
             case SPEED_MINE: SpeedMine.toggle(); break;
             case PACKET_MINE: PacketMine.toggle(); break;
+            case XRAY: XRay.toggle(); break;
+            case REACH: Reach.toggle(); break;
+            case HITBOXES: Hitboxes.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -371,6 +535,9 @@ public class MenuScreen extends Screen {
             case AIR_JUMP: return QualityOfCraft.airJumpKey;
             case SPEED_MINE: return QualityOfCraft.speedMineKey;
             case PACKET_MINE: return QualityOfCraft.packetMineKey;
+            case XRAY: return QualityOfCraft.xrayKey;
+            case REACH: return QualityOfCraft.reachKey;
+            case HITBOXES: return QualityOfCraft.hitboxesKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -414,6 +581,25 @@ public class MenuScreen extends Screen {
         } else if (module == PACKET_MINE) {
             description(ctx, "Click blocks, or hold and sweep over",
                     "them, to queue them for mining. They", "go red. Click a waiting one to drop it.");
+        } else if (module == XRAY) {
+            description(ctx, "See ores and other valuables through",
+                    "the ground. 100% hides ordinary blocks,", "lower keeps them faintly visible.");
+            stepper(ctx, "Block transparency", Config.xrayTransparency + "%", 92, mx, my);
+            textFit(ctx, "Show liquids", 126, 121, 1f, 150, WHITE);
+            button(ctx, Config.xrayLiquids ? "ON" : "OFF", 290, 116, 108, mx, my);
+        } else if (module == REACH) {
+            description(ctx, "Reach further than normal, in blocks.",
+                    "Servers allow at most 3 extra to hit", "and 1 to mine or place, so it stops there.");
+            stepper(ctx, "Entity reach", "+" + number(Config.entityReach), 92, mx, my);
+            stepper(ctx, "Block reach", "+" + number(Config.blockReach), 116, mx, my);
+        } else if (module == HITBOXES) {
+            description(ctx, "Your aim still counts a little outside",
+                    "the entities you pick, as if they", "were bigger.");
+            stepper(ctx, "Size", number(Config.hitboxScale) + "x", 92, mx, my);
+            textFit(ctx, "Entity whitelist", 126, 121, 1f, 150, WHITE);
+            button(ctx, "", 290, 116, 108, mx, my);
+            textFit(ctx, targetsLabel(), 296, 121, 1f, 84, WHITE);
+            for (int i = 0; i < 4; i++) ctx.fill(384 + i, 123 + i, 391 - i, 124 + i, pink()); // down arrow
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -444,6 +630,11 @@ public class MenuScreen extends Screen {
         }
     }
 
+    /** 2 instead of 2.0 */
+    private static String number(double value) {
+        return value == Math.rint(value) ? Integer.toString((int) value) : Double.toString(value);
+    }
+
     private void description(DrawContext ctx, String a, String b, String c) {
         textFit(ctx, a, 126, 44, 1f, 290, pale());
         textFit(ctx, b, 126, 56, 1f, 290, pale());
@@ -468,11 +659,23 @@ public class MenuScreen extends Screen {
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
         } else if ((module == FREECAM || module == SPEED || module == FLY || module == CRITICAL
-                || module == SPEED_MINE) && inside(mx, my, 290, 92, 18, 18)) {
+                || module == SPEED_MINE || module == XRAY || module == REACH || module == HITBOXES) && inside(mx, my, 290, 92, 18, 18)) {
             changeSpeed(-1);
         } else if ((module == FREECAM || module == SPEED || module == FLY || module == CRITICAL
-                || module == SPEED_MINE) && inside(mx, my, 380, 92, 18, 18)) {
+                || module == SPEED_MINE || module == XRAY || module == REACH || module == HITBOXES) && inside(mx, my, 380, 92, 18, 18)) {
             changeSpeed(1);
+        } else if (module == XRAY && inside(mx, my, 290, 116, 108, 18)) {
+            Config.xrayLiquids = !Config.xrayLiquids;
+            Config.save();
+            if (XRay.active) XRay.rebuild();
+        } else if (module == REACH && inside(mx, my, 290, 116, 18, 18)) {
+            Config.blockReach = Config.clampStep(Config.blockReach - 0.5, 0, 10);
+            Config.save();
+        } else if (module == REACH && inside(mx, my, 380, 116, 18, 18)) {
+            Config.blockReach = Config.clampStep(Config.blockReach + 0.5, 0, 10);
+            Config.save();
+        } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
+            openPicker(true);
         } else if (module == FREECAM && inside(mx, my, 290, 116, 18, 18)) {
             Config.fastSpeed = Config.clamp(Config.fastSpeed - 5, 5, 100);
             Config.save();
@@ -506,6 +709,13 @@ public class MenuScreen extends Screen {
             Config.critChance = Config.clamp(Config.critChance + direction * 5, 0, 100);
         } else if (module == SPEED_MINE) {
             Config.mineSpeed = Config.clamp(Config.mineSpeed + direction, 1, 20);
+        } else if (module == XRAY) {
+            Config.xrayTransparency = Config.clamp(Config.xrayTransparency + direction * 10, 0, 100);
+            if (XRay.active) XRay.rebuild();
+        } else if (module == REACH) {
+            Config.entityReach = Config.clampStep(Config.entityReach + direction * 0.5, 0, 10);
+        } else if (module == HITBOXES) {
+            Config.hitboxScale = Config.clampStep(Config.hitboxScale + direction * 0.25, 1, 3);
         } else {
             Config.flySpeed = Config.clamp(Config.flySpeed + direction, 1, 10);
         }
@@ -527,7 +737,9 @@ public class MenuScreen extends Screen {
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
-                if (settingsOpen) {
+                if (settingsOpen && picking) {
+                    openPicker(false);
+                } else if (settingsOpen) {
                     settingsOpen = false;
                     listening = false;
                 } else {
@@ -540,6 +752,7 @@ public class MenuScreen extends Screen {
             for (int i = 0; i < TABS.length; i++) {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
+                    openPicker(false);
                     settingsOpen = false;
                     listening = false;
                     return true;
@@ -550,7 +763,8 @@ public class MenuScreen extends Screen {
                 return true;
             }
             if (tab == 0 && settingsOpen) {
-                settingsClick(mx, my);
+                if (picking) pickerClick(mx, my);
+                else settingsClick(mx, my);
                 return true;
             }
             if (tab == 0 && inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
@@ -578,6 +792,14 @@ public class MenuScreen extends Screen {
     public boolean keyPressed(KeyInput key) {
         if (listening) {
             bind(key);
+            return true;
+        }
+        if (settingsOpen && picking) {
+            if (key.key() == 256) openPicker(false); // Esc
+            if (key.key() == 259 && !search.isEmpty()) { // Backspace
+                search = search.substring(0, search.length() - 1);
+                pickScroll = 0;
+            }
             return true;
         }
         if (settingsOpen && key.key() == 256) { // Esc goes back to the module list

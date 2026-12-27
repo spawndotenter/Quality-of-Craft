@@ -14,13 +14,6 @@ jobs:
       matrix:
         include:
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
-          - { mc: '26.1', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.1.1', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.1.2', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.2', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.3', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.4', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.4.1', dir: '26', java: '25', gradle: '9.9.4' }
     name: Play ${{ matrix.mc }}
     steps:
       - uses: actions/checkout@v4

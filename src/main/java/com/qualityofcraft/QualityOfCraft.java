@@ -28,6 +28,9 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding airJumpKey;
     public static KeyBinding speedMineKey;
     public static KeyBinding packetMineKey;
+    public static KeyBinding xrayKey;
+    public static KeyBinding reachKey;
+    public static KeyBinding hitboxesKey;
 
     @Override
     public void onInitializeClient() {
@@ -61,7 +64,15 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.speed_mine", -1, category));
         packetMineKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.packet_mine", -1, category));
+        // 88 = X
+        xrayKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.xray", 88, category));
+        reachKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.reach", -1, category));
+        hitboxesKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.hitboxes", -1, category));
         Config.load();
+        XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
         HudElementRegistry.addLast(Identifier.of("quality_of_craft", "toast"),
                 (ctx, tickCounter) -> Toast.render(ctx));
@@ -85,6 +96,9 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, airJumpKey, "Air Jump", AirJump::toggle, () -> AirJump.active);
             onKey(client, speedMineKey, "Speed Mine", SpeedMine::toggle, () -> SpeedMine.active);
             onKey(client, packetMineKey, "Packet Mine", PacketMine::toggle, () -> PacketMine.active);
+            onKey(client, xrayKey, "X-Ray", XRay::toggle, () -> XRay.active);
+            onKey(client, reachKey, "Reach", Reach::toggle, () -> Reach.active);
+            onKey(client, hitboxesKey, "Hitboxes", Hitboxes::toggle, () -> Hitboxes.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);

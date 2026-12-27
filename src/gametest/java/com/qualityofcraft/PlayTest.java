@@ -16,7 +16,9 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.Box;
 
 /** Plays through every module in the real game, in singleplayer and on a dedicated server. */
@@ -52,6 +54,8 @@ public class PlayTest implements FabricClientGameTest {
         if (PacketMine.active) PacketMine.toggle();
         Speed.active = AutoStep.active = Jesus.active = NoFallDamage.active = false;
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
+        if (XRay.active) XRay.toggle();
+        Reach.active = Hitboxes.active = false;
         Config.flyLegacy = false;
         Config.critChance = 100;
     }
@@ -104,7 +108,11 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private float pigDamage(Runnable hit) {
-        run("kill @e[type=pig]", "summon pig 0.5 100 2.3 {NoAI:1b,Silent:1b,Health:10f}");
+        return pigDamage(2.3, hit);
+    }
+
+    private float pigDamage(double z, Runnable hit) {
+        run("kill @e[type=pig]", "summon pig 0.5 100 " + z + " {NoAI:1b,Silent:1b,Health:10f}");
         look(0, 35);
         game.waitTicks(15);
         hit.run();
@@ -140,6 +148,7 @@ public class PlayTest implements FabricClientGameTest {
             server = world.getServer();
             game.waitTicks(60);
             modules(false);
+            newModules(false);
             section("pause menu", this::pauseMenu);
         }
         where = "server: ";
@@ -153,6 +162,7 @@ public class PlayTest implements FabricClientGameTest {
             try (var connection = dedicated.connect()) {
                 game.waitTicks(60);
                 modules(true);
+                newModules(true);
                 section("fly is not kicked", () -> {
                     arena();
                     on(Fly::toggle);
@@ -354,6 +364,134 @@ public class PlayTest implements FabricClientGameTest {
             on(Fly::toggle);
             game.waitTicks(3);
             check("Fly turns off", !me(p -> p.getAbilities().flying), "");
+        });
+    }
+
+    private void aimAt(double x, double y, double z) {
+        double dx = x - me(p -> p.getX()), dy = y - me(p -> p.getEyeY()), dz = z - me(p -> p.getZ());
+        look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+    }
+
+    private boolean digs(int z) {
+        run("setblock 0 102 " + z + " dirt");
+        aimAt(0.5, 102.5, z + 0.5);
+        input.holdMouseFor(LEFT, 40);
+        game.waitTicks(10);
+        boolean gone = airAt(0, 102, z);
+        run("setblock 0 102 " + z + " air");
+        return gone;
+    }
+
+    private boolean aimingAtPig() {
+        return game.computeOnClient(mc -> mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity().getType() == EntityType.PIG);
+    }
+
+    /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
+    private void clickMenu(double x, double y) {
+        double[] at = game.computeOnClient(mc -> {
+            double w = mc.getWindow().getScaledWidth(), h = mc.getWindow().getScaledHeight();
+            double scale = Math.min(Config.menuSize / 100.0, Math.min((w - 44) / 440, (h - 32) / 250));
+            return new double[] {(w - 440 * scale) / 2 + x * scale, (h - 250 * scale) / 2 + y * scale};
+        });
+        clickGui(at[0], at[1]);
+        game.waitTicks(2);
+    }
+
+    private void newModules(boolean dedicated) {
+        section("x-ray", () -> {
+            arena();
+            run("fill -7 100 6 7 108 12 stone", "setblock 0 102 8 diamond_ore", "setblock 2 103 9 iron_ore",
+                    "setblock -2 104 9 deepslate_gold_ore", "fill -5 101 8 -4 101 9 lava", "fill 4 101 8 5 101 9 water",
+                    "setblock 0 105 9 chest", "effect give @a fire_resistance infinite 0 true");
+            look(0, -5);
+            game.waitTicks(20);
+            if (!dedicated) game.takeScreenshot("xray-off");
+            input.pressKey(GLFW.GLFW_KEY_X);
+            game.waitTicks(60);
+            check("X turns X-Ray on", game.computeOnClient(mc -> XRay.active), "");
+            if (dedicated) return;
+            game.takeScreenshot("xray-on");
+            on(() -> { Config.xrayLiquids = false; XRay.rebuild(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-no-liquids");
+            on(() -> { Config.xrayLiquids = true; Config.xrayTransparency = 60; XRay.rebuild(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-60");
+            on(() -> { Config.xrayTransparency = 100; XRay.toggle(); });
+            game.waitTicks(40);
+            game.takeScreenshot("xray-off-again");
+        });
+        section("reach", () -> {
+            arena();
+            Runnable hit = () -> {
+                aimAt(0.5, 100.45, 4.7);
+                input.pressMouse(LEFT);
+            };
+            float normal = pigDamage(4.7, hit);
+            boolean digsNormal = digs(5);
+            on(() -> Reach.active = true);
+            float far = pigDamage(4.7, hit);
+            check("Reach hits a pig 3.9 blocks away", normal == 0 && far > 0.9, normal + " -> " + far);
+            run("kill @e[type=pig]");
+            boolean digsFar = digs(5);
+            check("Reach mines 4.6 blocks away", !digsNormal && digsFar, digsNormal + " -> " + digsFar);
+            boolean further = digs(6);
+            check(dedicated ? "Reach stops where the server does" : "Reach mines 5.6 blocks away", further != dedicated, further);
+        });
+        section("hitboxes", () -> {
+            arena();
+            run("summon pig 0.5 100 3 {NoAI:1b,Silent:1b,Health:10f}");
+            aimAt(1.0, 100.6, 2.55); // just past the pig's side
+            boolean off = aimingAtPig();
+            on(() -> Hitboxes.active = true);
+            game.waitTicks(3);
+            boolean players = aimingAtPig();
+            on(() -> Hitboxes.targets.add("minecraft:pig"));
+            game.waitTicks(3);
+            boolean pig = aimingAtPig();
+            input.pressMouse(LEFT);
+            game.waitTicks(4);
+            float hp = server.computeOnServer(s -> s.getOverworld().getEntitiesByClass(LivingEntity.class,
+                    new Box(-5, 95, -5, 5, 105, 5), e -> !(e instanceof ServerPlayerEntity)).get(0).getHealth());
+            on(() -> Hitboxes.targets.remove("minecraft:pig"));
+            check("Hitboxes only grows what you picked", !off && !players && pig, off + " " + players + " " + pig);
+            check("and that hit counts", hp < 10, hp);
+        });
+        if (dedicated) return;
+        section("new settings", () -> {
+            input.pressKey(MENU);
+            game.waitTicks(3);
+            input.scroll(-6);
+            game.waitTicks(2);
+            game.takeScreenshot("menu-new-modules");
+            int[][] gears = {{403, 104}, {253, 140}, {403, 140}}; // X-Ray, Reach, Hitboxes
+            for (int i = 0; i < 3; i++) {
+                clickMenu(gears[i][0], gears[i][1]);
+                game.takeScreenshot("settings-" + new String[] {"xray", "reach", "hitboxes"}[i]);
+                if (i == 0) {
+                    clickMenu(299, 101);
+                    check("X-Ray transparency button", game.computeOnClient(mc -> Config.xrayTransparency) == 90, "");
+                    clickMenu(389, 101);
+                }
+                if (i < 2) clickMenu(133, 25);
+            }
+            clickMenu(340, 125);
+            game.takeScreenshot("entity-list");
+            input.typeChars("zom");
+            game.waitTicks(2);
+            game.takeScreenshot("entity-search");
+            clickMenu(180, 73);
+            check("picking from the list", game.computeOnClient(mc -> Hitboxes.targets.size()) == 2,
+                    game.computeOnClient(mc -> Hitboxes.targets.toString()));
+            on(() -> Hitboxes.setTargets(List.of(Hitboxes.DEFAULT_TARGETS)));
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            check("menu closes again", game.computeOnClient(mc -> mc.currentScreen == null), "");
         });
     }
 

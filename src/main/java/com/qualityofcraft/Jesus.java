@@ -29,7 +29,7 @@ public final class Jesus {
     }
 
     /** You, on the client or on your own singleplayer server. */
-    static boolean isYou(Entity entity) {
+    public static boolean isYou(Entity entity) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (entity == client.player) return entity != null;
         return client.player != null && client.isInSingleplayer() && entity instanceof PlayerEntity

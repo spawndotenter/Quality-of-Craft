@@ -198,7 +198,9 @@ public final class PacketMine {
     }
 
     private static boolean inReach(ClientPlayerEntity player, Job job) {
-        return player.canInteractWithBlockAt(job.pos, 0.5);
+        // The server allows one block past the normal reach, and the Reach module may already use some of it
+        double margin = MinecraftClient.getInstance().isInSingleplayer() ? 0.5 : Math.min(0.5, 1 - Reach.blocks());
+        return player.canInteractWithBlockAt(job.pos, margin);
     }
 
     /** How far along the server should be, from 0 to 1, with the tool you're holding now. */
