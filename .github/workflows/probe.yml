@@ -22,13 +22,13 @@ jobs:
       - name: OUTPUT
         shell: bash
         run: |
-          cd 26; CP="$(cat cp.txt)"; tr ':' '\n' < cp.txt | grep '\.jar$' | while read j; do unzip -Z1 "$j" 2>/dev/null; done | grep '\.class$' | sed 's/\.class$//' | sort -u > all.txt
+          set +e +o pipefail; cd 26; CP="$(cat cp.txt)"; tr ':' '\n' < cp.txt | grep '\.jar$' | while read j; do unzip -Z1 "$j" 2>/dev/null; done | grep '\.class$' | sed 's/\.class$//' | sort -u > all.txt
           find1() { grep -E "(^|/)$1$" all.txt | grep -vE "^(it/unimi|org/|com/google)" | head -${2:-2}; }
           sig() { for c in $(find1 "$1"); do echo "@@@CODE $c#sig"; javap -p -cp "$CP" "${c//\//.}" | grep -vE "Compiled from|lambda|^}|private static final (org|int|float|double|net.minecraft.resources|net.minecraft.network.syncher)" | grep -E "${2:-.}" | head -${3:-70}; done; [ -n "$(find1 "$1")" ] || echo "@@@CODE MISSING#$1"; }
           code() { for c in $(find1 "$1" 1); do echo "@@@CODE $c#$2"; javap -p -c -cp "$CP" "${c//\//.}" | awk -v m=" $2\\\\(" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|ldc|if|getstatic" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//; s/^[0-9]+: //' | head -${3:-90}; done; }
-          sig SectionCompiler; code SectionCompiler compile 100
+          sig SectionCompiler; true
           grep -E "client/renderer/.*(Fluid|Liquid)" all.txt | sed 's/^/@@@F /'
-          sig LiquidBlockRenderer; sig FluidRenderer; code FluidRenderer tesselate 70
+          sig LiquidBlockRenderer; sig FluidRenderer; true
           sig LevelRenderer "Gizmo|Light|allChanged|Fog|late|Debug|Brightness"
           for c in LevelRenderer GameRenderer LevelExtractor; do for f in $(find1 $c 1); do echo "@@@CODE $c#gizmousers"; javap -p -c -cp "$CP" "${f//\//.}" | awk '/^  [a-z].*\(.*\).*;$/{m=$0} /[Gg]izmo|setShaderFog|getBuffer.*Fog/{print m " <- " $0}' | sed -E 's/ +/ /g; s/#[0-9]+,? *[0-9]* *//' | uniq | head -60; done; done
           grep -iE "gizmo" all.txt | grep -v fabric | sed 's/^/@@@F /' | head -60
