@@ -148,8 +148,13 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().translate(left, top);
         ctx.getMatrices().scale(scale, scale);
 
-        box(ctx, -3, -3, W + 6, H + 6, WHITE);
-        box(ctx, -1, -1, W + 2, H + 2, pink());
+        if (alpha < 1) { // only the edges, or their color would show through the panel
+            frame(ctx, -3, -3, W + 6, H + 6, 2, WHITE);
+            frame(ctx, -1, -1, W + 2, H + 2, 3, pink());
+        } else {
+            box(ctx, -3, -3, W + 6, H + 6, WHITE);
+            box(ctx, -1, -1, W + 2, H + 2, pink());
+        }
         box(ctx, 2, 2, W - 4, H - 4, Theme.color(0xFF3A1F3C));
 
         for (int i = 0; i < TABS.length; i++) {
@@ -935,6 +940,13 @@ public class MenuScreen extends Screen {
         fill(ctx, x + r, y, x + w - r, y + h, color);
         fill(ctx, x, y + r, x + r, y + h - r, color);
         fill(ctx, x + w - r, y + r, x + w, y + h - r, color);
+    }
+
+    private static void frame(DrawContext ctx, int x, int y, int w, int h, int size, int color) {
+        fill(ctx, x + size, y, x + w - size, y + size, color);
+        fill(ctx, x + size, y + h - size, x + w - size, y + h, color);
+        fill(ctx, x, y + size, x + size, y + h - size, color);
+        fill(ctx, x + w - size, y + size, x + w, y + h - size, color);
     }
 
     private static void icon(DrawContext ctx, String[] rows, int x, int y, int color) {
