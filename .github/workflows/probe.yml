@@ -20,7 +20,8 @@ jobs:
         with: { gradle-version: '9.9.4' }
       - run: cd 26 && gradle printClasspath -q -Pmc=${{ matrix.mc }}
         if: matrix.mc != '1.21.11'
-      - run: gradle compileJava -q; find ~/.gradle .gradle -name 'minecraft-*.jar' | grep -i yarn | grep -v sources | paste -sd: > 26/cp.txt; ls -la 26/cp.txt
+      - run: |
+          gradle compileJava -q; find ~/.gradle .gradle -name 'minecraft-*.jar' | grep -i yarn | grep -v sources | paste -sd: > 26/cp.txt; ls -la 26/cp.txt
         if: matrix.mc == '1.21.11'
       - name: OUTPUT
         shell: bash
