@@ -1214,7 +1214,7 @@ public class PlayTest implements FabricClientGameTest {
             // Only your own game knows about these two, which is all the module needs
             game.runOnClient(mc -> {
                 for (int i = 0; i < 2; i++) {
-                    var fake = new net.minecraft.client.network.OtherLocalPlayer(mc.level,
+                    var fake = new net.minecraft.client.player.RemotePlayer(mc.level,
                             new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), i == 0 ? "Alice" : "bob"));
                     fake.setId(1_000_000 + i);
                     fake.snapTo(i == 0 ? 0.5 : 8.5, 100, i == 0 ? 6.5 : 0.5, i == 0 ? 180 : 90, 10);
@@ -1366,7 +1366,7 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(3);
             game.takeScreenshot("tab-plain");
             game.runOnClient(mc -> {
-                var fake = new net.minecraft.client.network.OtherLocalPlayer(mc.level,
+                var fake = new net.minecraft.client.player.RemotePlayer(mc.level,
                         new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Alice"));
                 fake.setId(1_000_000);
                 fake.snapTo(0.5, 100, 6.5, 180, 10);
