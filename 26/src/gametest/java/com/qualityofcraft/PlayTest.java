@@ -730,9 +730,9 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(5);
         game.takeScreenshot("block-color");
         String rainbow = game.computeOnClient(mc -> {
-            Marks.Mark mark = BlockEsp.marks.all.get("minecraft:gold_ore");
+            Marks.Mark mark = BlockEsp.marks.all.get("minecraft:deepslate_gold_ore");
             Marks again = new Marks(BlockEsp.marks.save());
-            return mark.rainbow + " " + (mark.rgb() != mark.color) + " " + again.all.get("minecraft:gold_ore").rainbow + " " + BlockEsp.marks.save();
+            return mark.rainbow + " " + (mark.rgb() != mark.color) + " " + again.all.get("minecraft:deepslate_gold_ore").rainbow + " " + BlockEsp.marks.save();
         });
         check("rainbow", rainbow.startsWith("true true true ") && rainbow.contains("gold_ore=155FFFF+"), rainbow);
         clickMenu(272, 74); // picking a color ends it
