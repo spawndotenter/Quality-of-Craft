@@ -197,6 +197,25 @@ public class PlayTest implements FabricClientGameTest {
                 check("done", true, "");
             });
             section("highlights", this::highlights);
+            section("tracer sway", () -> {
+                arena();
+                run("fill -3 99 -12 3 99 60 black_concrete", "fill -3 100 -12 3 106 60 air", "summon cow 2.5 100 34.0 {NoAI:1b,Silent:1b}",
+                        "summon husk -2.5 100 -11.0 {NoAI:1b,Silent:1b}");
+                on(() -> {
+                    Tracers.marks.load("minecraft:cow=FFFF55,minecraft:husk=FF55CC");
+                    Tracers.active = true;
+                });
+                look(0, 20);
+                check("view bobbing is on", game.computeOnClient(mc -> mc.options.getBobView().getValue()), "");
+                input.holdKey(W);
+                game.waitTicks(20);
+                for (int i = 0; i < 6; i++) {
+                    game.waitTicks(3);
+                    game.takeScreenshot("sway-" + i);
+                }
+                input.releaseKey(W);
+                on(() -> Tracers.marks.load("minecraft:player=FF5555"));
+            });
             section("kill aura and totem menu", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
