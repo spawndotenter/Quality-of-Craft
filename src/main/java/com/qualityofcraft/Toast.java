@@ -44,7 +44,7 @@ public final class Toast {
         if (Spectate.active) {
             Text keys = Text.literal("(").append(QualityOfCraft.spectatePreviousKey.getBoundKeyLocalizedText()).append(" / ")
                     .append(QualityOfCraft.spectateNextKey.getBoundKeyLocalizedText()).append(")");
-            bar(ctx, keys, Text.literal("[Spectating " + Spectate.name() + "]"), true, 255, y);
+            bar(ctx, keys, Text.literal("[Spectating " + Spectate.label() + "]"), true, 255, y);
             y += 24;
         }
         if (message == null) return;

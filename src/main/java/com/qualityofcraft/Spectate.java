@@ -22,6 +22,7 @@ public final class Spectate {
     private static ClientPlayerEntity owner; // you
     private static Input savedInput;
     private static Perspective savedPerspective;
+    private static String place = ""; // which one this is, out of everyone you can switch to
     private static float lastHealth; // yours
     private static int lastHurt;
     private static boolean orbiting;
@@ -56,6 +57,7 @@ public final class Spectate {
         lastHurt = owner.hurtTime;
         orbiting = false;
         Toast.clear();
+        count(client);
         active = true;
     }
 
@@ -80,6 +82,11 @@ public final class Spectate {
         others.sort(Comparator.comparing((AbstractClientPlayerEntity player) -> player.getNameForScoreboard(),
                 String.CASE_INSENSITIVE_ORDER).thenComparing(Entity::getUuid));
         return others;
+    }
+
+    private static void count(MinecraftClient client) {
+        List<AbstractClientPlayerEntity> others = others(client);
+        place = "(" + (others.indexOf(target) + 1) + "/" + others.size() + ")";
     }
 
     private static void step(MinecraftClient client, int direction) {
@@ -126,6 +133,7 @@ public final class Spectate {
             step(client, 1);
         }
         if (steps != 0) step(client, steps);
+        count(client);
     }
 
     /** Who the camera follows, asked every frame. */
@@ -165,7 +173,8 @@ public final class Spectate {
         return active && !orbiting && entity == target;
     }
 
-    static String name() {
-        return target.getNameForScoreboard();
+    /** Like "Steve (1/3)". */
+    static String label() {
+        return target.getNameForScoreboard() + " " + place;
     }
 }

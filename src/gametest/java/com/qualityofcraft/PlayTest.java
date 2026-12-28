@@ -1229,7 +1229,7 @@ public class PlayTest implements FabricClientGameTest {
             float yaw = me(p -> p.getYaw());
             on(Spectate::toggle);
             game.waitTicks(5);
-            String alice = camera.get();
+            String alice = camera.get(), first = game.computeOnClient(mc -> Spectate.label());
             game.waitTicks(10); // until the hands are up
             if (!dedicated) {
                 game.takeScreenshot("spectate-alice");
@@ -1244,7 +1244,7 @@ public class PlayTest implements FabricClientGameTest {
             }
             input.pressKey(GLFW.GLFW_KEY_E);
             game.waitTicks(3);
-            String bob = camera.get();
+            String bob = camera.get(), second = game.computeOnClient(mc -> Spectate.label());
             boolean shut = game.computeOnClient(mc -> mc.currentScreen == null);
             game.waitTicks(10);
             if (!dedicated) game.takeScreenshot("spectate-bob");
@@ -1257,6 +1257,7 @@ public class PlayTest implements FabricClientGameTest {
             String held = serverMe(p -> p.getMainHandStack().getItem().toString());
             check("Q and E switch players", alice.equals("0.5 6.5 180") && bob.equals("8.5 0.5 90") && around.equals(alice) && back.equals(bob)
                     && shut && held.equals("minecraft:iron_sword"), alice + " / " + bob + " / " + around + " / " + back + " / " + shut + " " + held);
+            check("says which one it is", first.equals("Alice (1/2)") && second.equals("bob (2/2)"), first + ", " + second);
             game.runOnClient(mc -> mc.player.changeLookDirection(200, 0));
             game.waitTicks(2);
             String still = camera.get();
@@ -1290,10 +1291,10 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(2);
             game.runOnClient(mc -> mc.world.removeEntity(1_000_000, net.minecraft.entity.Entity.RemovalReason.DISCARDED));
             game.waitTicks(3);
-            String next = camera.get();
+            String next = camera.get(), only = game.computeOnClient(mc -> Spectate.label());
             game.runOnClient(mc -> mc.world.removeEntity(1_000_001, net.minecraft.entity.Entity.RemovalReason.DISCARDED));
             game.waitTicks(3);
-            check("moves on when they leave, and stops after the last", swapped && next.equals(bob)
+            check("moves on when they leave, and stops after the last", swapped && next.equals(bob) && only.equals("bob (1/1)")
                     && game.computeOnClient(mc -> !Spectate.active && mc.options.getPerspective().isFirstPerson()), swapped + " " + next);
             input.pressKey(GLFW.GLFW_KEY_E);
             game.waitTicks(3);
