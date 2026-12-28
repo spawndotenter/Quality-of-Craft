@@ -547,7 +547,8 @@ public class PlayTest implements FabricClientGameTest {
                 if (i == 0 && !dedicated) game.takeScreenshot("click-aim");
                 input.pressMouse(i == 1 ? GLFW.GLFW_MOUSE_BUTTON_RIGHT : LEFT);
                 game.waitTicks(3);
-                got.append(game.computeOnClient(mc -> Spectate.active ? Spectate.label() : Freecam.active ? "freecam" : "nothing")).append(' ');
+                String now = game.computeOnClient(mc -> Spectate.active ? Spectate.label() : Freecam.active ? "freecam" : "nothing");
+                got.append(now).append(' ');
                 if (i == 0 && !dedicated) game.takeScreenshot("click-done");
                 on(() -> { Spectate.disable(); Freecam.disable(); });
                 game.waitTicks(2);
