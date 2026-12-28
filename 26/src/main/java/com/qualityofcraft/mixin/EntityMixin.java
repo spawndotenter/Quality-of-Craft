@@ -5,7 +5,9 @@ import com.qualityofcraft.Freecam;
 import com.qualityofcraft.Hitboxes;
 import com.qualityofcraft.Jesus;
 import com.qualityofcraft.LongJump;
+import com.qualityofcraft.Spectate;
 import com.qualityofcraft.Speed;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +38,10 @@ public abstract class EntityMixin {
 
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)
     private void qoc$look(double dx, double dy, CallbackInfo ci) {
-        if (Freecam.active && (Object) this == Freecam.owner) {
+        if (Spectate.active && (Object) this == Minecraft.getInstance().player) {
+            Spectate.look(dx, dy);
+            ci.cancel();
+        } else if (Freecam.active && (Object) this == Freecam.owner) {
             Freecam.look(dx, dy);
             ci.cancel();
         }

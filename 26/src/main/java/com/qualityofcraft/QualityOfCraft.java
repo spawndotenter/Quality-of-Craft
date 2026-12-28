@@ -39,6 +39,9 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyMapping jumpPowerKey;
     public static KeyMapping antiHungerKey;
     public static KeyMapping toggleSneakKey;
+    public static KeyMapping spectateKey;
+    public static KeyMapping spectatePreviousKey;
+    public static KeyMapping spectateNextKey;
 
     @Override
     public void onInitializeClient() {
@@ -93,10 +96,17 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyMapping("key.quality_of_craft.anti_hunger", none, category));
         toggleSneakKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.toggle_sneak", none, category));
+        spectateKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.spectate", none, category));
+        spectatePreviousKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.spectate_previous", InputConstants.KEY_Q, category));
+        spectateNextKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.spectate_next", InputConstants.KEY_E, category));
         Config.load();
         Profiles.find();
         XRay.register();
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
+        Draw.belowToast();
         // Round button in the top right of the title screen and pause menu
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen || screen instanceof PauseScreen) {
@@ -106,6 +116,7 @@ public class QualityOfCraft implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Freecam.tick(client);
+            Spectate.tick(client);
             Fly.tick(client);
             LongJump.tick(client);
             AntiHunger.tick(client);
@@ -134,6 +145,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
             onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
             onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
+            onKey(client, spectateKey, "Spectate", Spectate::toggle, () -> Spectate.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);
@@ -150,7 +162,9 @@ public class QualityOfCraft implements ClientModInitializer {
             Runnable toggle, BooleanSupplier active) {
         while (key.consumeClick()) {
             if (ScreenAccess.get(client) != null) continue;
+            boolean before = active.getAsBoolean();
             toggle.run();
+            if (active.getAsBoolean() == before && Toast.isSaying()) continue; // it said why not
             Toast.show(key.getTranslatedKeyMessage(), name, active.getAsBoolean());
         }
     }

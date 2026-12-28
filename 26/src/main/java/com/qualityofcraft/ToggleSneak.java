@@ -53,7 +53,7 @@ public final class ToggleSneak {
     /** For what sneaking on purpose does in other modules: only counts the key itself while this is on. */
     public static boolean byHand(Entity you) {
         if (!active) return you.isShiftKeyDown();
-        return !Freecam.active && Minecraft.getInstance().options.keyShift.isDown();
+        return !Spectate.away() && Minecraft.getInstance().options.keyShift.isDown();
     }
 
     /** Sneaking also moves you down when flying or in water, which would never stop. */

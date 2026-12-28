@@ -42,13 +42,13 @@ public class MenuScreen extends BaseScreen {
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
-        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK"};
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
-            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22;
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22, SPECTATE = 23;
 
     static final int MODULE_COUNT = MODULES.length;
 
@@ -94,6 +94,7 @@ public class MenuScreen extends BaseScreen {
     private Setting typing; // the number being typed in, or null
     private String typed = "";
     private boolean listening; // waiting for a new keybind
+    private KeyMapping rebinding; // the one it's for
     private String takenBy; // the module that already has the key picked for the menu
     // The Profiles tab
     private static final int PROFILE_Y = 42, PROFILE_ROW = 30;
@@ -171,6 +172,7 @@ public class MenuScreen extends BaseScreen {
         animation.start();
         alpha = animation.alpha();
         window(ctx, mouseX, mouseY);
+        if (Toast.isSaying()) Toast.render(ctx);
         alpha = 1;
     }
 
@@ -640,7 +642,7 @@ public class MenuScreen extends BaseScreen {
             Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 62));
         }
         if (inside(mx, my, 310, 210, 108, 18)) {
-            listening = true;
+            listen(QualityOfCraft.openKey);
         } else if (inside(mx, my, 310, 186, 108, 18)) {
             Config.noLimits = !Config.noLimits;
             Setting.limitAll(); // turning it off brings everything back in range
@@ -977,6 +979,7 @@ public class MenuScreen extends BaseScreen {
             case JUMP_POWER: return JumpPower.active;
             case ANTI_HUNGER: return AntiHunger.active;
             case TOGGLE_SNEAK: return ToggleSneak.active;
+            case SPECTATE: return Spectate.active;
             default: return Fly.active;
         }
     }
@@ -1005,6 +1008,7 @@ public class MenuScreen extends BaseScreen {
             case JUMP_POWER: JumpPower.toggle(); break;
             case ANTI_HUNGER: AntiHunger.toggle(); break;
             case TOGGLE_SNEAK: ToggleSneak.toggle(); break;
+            case SPECTATE: Spectate.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -1033,6 +1037,7 @@ public class MenuScreen extends BaseScreen {
             case JUMP_POWER: return QualityOfCraft.jumpPowerKey;
             case ANTI_HUNGER: return QualityOfCraft.antiHungerKey;
             case TOGGLE_SNEAK: return QualityOfCraft.toggleSneakKey;
+            case SPECTATE: return QualityOfCraft.spectateKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -1118,6 +1123,13 @@ public class MenuScreen extends BaseScreen {
         } else if (module == JUMP_POWER) {
             description(ctx, "Jump this many times higher than normal.",
                     "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
+        } else if (module == SPECTATE) {
+            description(ctx, "See what the players around you see.",
+                    "With F5 you can look around them.", "Esc or Ctrl gets you back.");
+            textFit(ctx, "Stop if you take damage", 126, 97, 1f, 158, ink());
+            button(ctx, Config.spectateStop ? "ON" : "OFF", 290, 92, 108, mx, my);
+            keyRow(ctx, "Previous player", QualityOfCraft.spectatePreviousKey, 116, mx, my);
+            keyRow(ctx, "Next player", QualityOfCraft.spectateNextKey, 140, mx, my);
         } else if (module == TOGGLE_SNEAK) {
             description(ctx, "Always sneak, even in menus and Freecam.",
                     "Flying and swimming stay normal, and it", "pauses while you ride something.");
@@ -1149,14 +1161,21 @@ public class MenuScreen extends BaseScreen {
         for (int i = 0; i < numbers.length; i++) stepper(ctx, numbers[i], numbersY() + i * 24, mx, my);
 
         int ky = keyY();
-        text(ctx, "Keybind", 126, ky + 5, 1f, ink());
-        button(ctx, "", 290, ky, 108, mx, my);
-        if (listening) {
-            textFit(ctx, "Press a key...", 296, ky + 5, 1f, 98, ink());
-            textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
-        } else {
-            keyName(ctx, moduleKey(module), 296, ky + 5);
-        }
+        keyRow(ctx, "Keybind", moduleKey(module), ky, mx, my);
+        if (listening) textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
+    }
+
+    /** A button showing a key, which you click to pick another. */
+    private void keyRow(GuiGraphicsExtractor ctx, String label, KeyMapping key, int y, int mx, int my) {
+        textFit(ctx, label, 126, y + 5, 1f, 158, ink());
+        button(ctx, "", 290, y, 108, mx, my);
+        if (listening && rebinding == key) textFit(ctx, "Press a key...", 296, y + 5, 1f, 98, ink());
+        else keyName(ctx, key, 296, y + 5);
+    }
+
+    private void listen(KeyMapping key) {
+        listening = true;
+        rebinding = key;
     }
 
     private void keyName(GuiGraphicsExtractor ctx, KeyMapping key, int x, int y) {
@@ -1264,6 +1283,9 @@ public class MenuScreen extends BaseScreen {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
             if (XRay.active) XRay.rebuild();
+        } else if (module == SPECTATE && inside(mx, my, 290, 92, 108, 18)) {
+            Config.spectateStop = !Config.spectateStop;
+            Config.save();
         } else if (module == ANTI_HUNGER && inside(mx, my, 290, 92, 108, 18)) {
             Config.hungerSprint = !Config.hungerSprint;
             Config.save();
@@ -1286,8 +1308,12 @@ public class MenuScreen extends BaseScreen {
             Config.flyLegacy = !Config.flyLegacy;
             Fly.restart();
             Config.save();
+        } else if (module == SPECTATE && inside(mx, my, 290, 116, 108, 18)) {
+            listen(QualityOfCraft.spectatePreviousKey);
+        } else if (module == SPECTATE && inside(mx, my, 290, 140, 108, 18)) {
+            listen(QualityOfCraft.spectateNextKey);
         } else if (inside(mx, my, 290, keyY(), 108, 18)) {
-            listening = true;
+            listen(moduleKey(module));
         }
     }
 
@@ -1299,13 +1325,12 @@ public class MenuScreen extends BaseScreen {
     /** Some have extra rows, so their keybind sits lower. */
     private int keyY() {
         if (module == AUTO_TOTEM && !Config.totemStrict) return 194;
-        return module == FLY || module == KILL_AURA ? 170 : 145;
+        return module == FLY || module == KILL_AURA || module == SPECTATE ? 170 : 145;
     }
 
     private void bind(KeyEvent key) {
         listening = false;
-        KeyMapping binding = tab == CONFIG ? QualityOfCraft.openKey : moduleKey(module);
-        if (tab == CONFIG) {
+        if (rebinding == QualityOfCraft.openKey) {
             if (key.key() == InputConstants.KEY_ESCAPE) return; // Esc: the menu always needs a key
             for (int i = 0; i < MODULE_COUNT; i++) {
                 if (!moduleKey(i).matches(key)) continue;
@@ -1315,7 +1340,7 @@ public class MenuScreen extends BaseScreen {
         } else if (QualityOfCraft.openKey.matches(key)) {
             return; // keep the menu key free
         }
-        binding.setKey(key.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(key)); // Esc removes it
+        rebinding.setKey(key.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(key)); // Esc removes it
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
     }

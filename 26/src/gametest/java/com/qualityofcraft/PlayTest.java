@@ -60,6 +60,7 @@ public class PlayTest implements FabricClientGameTest {
         if (Fly.active) Fly.toggle();
         if (Freecam.active || Freecam.waiting) Freecam.toggle();
         if (PacketMine.active) PacketMine.toggle();
+        Spectate.disable();
         Speed.active = AutoStep.active = Jesus.active = NoFallDamage.active = false;
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
         if (XRay.active) XRay.toggle();
@@ -1178,6 +1179,213 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> ToggleSneak.active = false);
             check("stands up again", !sneaking.get(), "");
         });
+        section("spectate", () -> {
+            arena();
+            run("item replace entity @a weapon.mainhand with iron_sword");
+            on(Spectate::toggle);
+            check("needs someone to spectate", game.computeOnClient(mc -> !Spectate.active && Toast.isSaying()), "");
+            if (!dedicated) {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                game.takeScreenshot("spectate-nobody");
+                openSettings(23);
+                clickMenu(344, 101);
+                game.takeScreenshot("settings-spectate");
+                check("the damage setting", game.computeOnClient(mc -> !Config.spectateStop), "");
+                clickMenu(344, 101);
+                clickMenu(344, 149);
+                game.takeScreenshot("spectate-listening");
+                input.pressKey(InputConstants.KEY_F); // swaps hands
+                clickMenu(344, 125);
+                input.pressKey(InputConstants.KEY_G); // Speed's
+                game.waitTicks(1);
+                game.takeScreenshot("spectate-keys");
+                check("picking its keys", game.computeOnClient(mc -> QualityOfCraft.spectatePreviousKey.saveString()
+                        + QualityOfCraft.spectateNextKey.saveString()).equals("key.keyboard.gkey.keyboard.f"), "");
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setKey(InputConstants.getKey("key.keyboard.q"));
+                    QualityOfCraft.spectateNextKey.setKey(InputConstants.getKey("key.keyboard.e"));
+                    KeyMapping.resetMapping();
+                });
+                input.pressKey(ESC);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+            }
+            // Only your own game knows about these two, which is all the module needs
+            game.runOnClient(mc -> {
+                for (int i = 0; i < 2; i++) {
+                    var fake = new net.minecraft.client.network.OtherLocalPlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), i == 0 ? "Alice" : "bob"));
+                    fake.setId(1_000_000 + i);
+                    fake.snapTo(i == 0 ? 0.5 : 8.5, 100, i == 0 ? 6.5 : 0.5, i == 0 ? 180 : 90, 10);
+                    fake.setYHeadRot(fake.getYRot());
+                    fake.yHeadRotO = fake.getYRot();
+                    if (i == 0) {
+                        fake.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_AXE));
+                        fake.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+                        fake.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+                        var chest = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+                        chest.setDamageValue(300);
+                        fake.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, chest);
+                        fake.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_BOOTS));
+                        fake.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(11);
+                        fake.setHealth(7);
+                    } else {
+                        fake.setHealth(14);
+                    }
+                    mc.level.addEntity(fake);
+                }
+            });
+            game.waitTicks(3);
+            Supplier<String> camera = () -> game.computeOnClient(mc -> {
+                var at = WorldAccess.camera(mc);
+                return Math.round(at.position().x * 10) / 10.0 + " " + Math.round(at.position().z * 10) / 10.0 + " " + Math.round(at.yRot());
+            });
+            double z = me(p -> p.getZ());
+            float yaw = me(p -> p.getYRot());
+            on(Spectate::toggle);
+            game.waitTicks(5);
+            String alice = camera.get(), first = game.computeOnClient(mc -> Spectate.label());
+            game.waitTicks(10); // until the hands are up
+            if (!dedicated) {
+                game.takeScreenshot("spectate-alice");
+                // The locator bar shows these, one above and one below so they get arrows, and air bubbles
+                for (String at : new String[] {"-8 140", "8 60", "0 100"}) {
+                    run("summon armor_stand " + at + " -11 {NoGravity:1b,attributes:[{id:\"minecraft:waypoint_transmit_range\",base:1000}]}");
+                }
+                game.runOnClient(mc -> mc.level.getEntity(1_000_000).setAirSupply(150));
+                game.waitTicks(5);
+                game.takeScreenshot("spectate-locator");
+                game.runOnClient(mc -> mc.level.getEntity(1_000_000).setAirSupply(300));
+            }
+            input.pressKey(InputConstants.KEY_E);
+            game.waitTicks(3);
+            String bob = camera.get(), second = game.computeOnClient(mc -> Spectate.label());
+            boolean shut = game.computeOnClient(mc -> ScreenAccess.get(mc) == null);
+            game.waitTicks(10);
+            if (!dedicated) game.takeScreenshot("spectate-bob");
+            input.pressKey(InputConstants.KEY_E);
+            game.waitTicks(3);
+            String around = camera.get();
+            input.pressKey(InputConstants.KEY_Q);
+            game.waitTicks(3);
+            String back = camera.get();
+            String held = serverMe(p -> p.getMainHandItem().getItem().toString());
+            check("Q and E switch players", alice.equals("0.5 6.5 180") && bob.equals("8.5 0.5 90") && around.equals(alice) && back.equals(bob)
+                    && shut && held.equals("minecraft:iron_sword"), alice + " / " + bob + " / " + around + " / " + back + " / " + shut + " " + held);
+            check("says which one it is", first.equals("Alice (1/2)") && second.equals("bob (2/2)"), first + ", " + second);
+            if (!dedicated) { // the keys picked in the menu
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setKey(InputConstants.getKey("key.keyboard.g"));
+                    QualityOfCraft.spectateNextKey.setKey(InputConstants.getKey("key.keyboard.f"));
+                    KeyMapping.resetMapping();
+                });
+                input.pressKey(InputConstants.KEY_F);
+                game.waitTicks(3);
+                String f = camera.get();
+                input.pressKey(InputConstants.KEY_G);
+                game.waitTicks(3);
+                String g = camera.get();
+                check("other keys work, and only for this", f.equals(alice) && g.equals(bob) && !game.computeOnClient(mc -> Speed.active)
+                        && serverMe(p -> p.getOffhandItem().isEmpty()), f + " / " + g);
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setKey(InputConstants.getKey("key.keyboard.q"));
+                    QualityOfCraft.spectateNextKey.setKey(InputConstants.getKey("key.keyboard.e"));
+                    KeyMapping.resetMapping();
+                });
+            }
+            game.runOnClient(mc -> mc.player.turn(200, 0));
+            game.waitTicks(2);
+            String still = camera.get();
+            input.pressKey(InputConstants.KEY_F5);
+            game.waitTicks(3);
+            String behind = camera.get();
+            game.runOnClient(mc -> mc.player.turn(-400, 100));
+            game.waitTicks(3);
+            String orbit = camera.get();
+            if (!dedicated) game.takeScreenshot("spectate-f5");
+            input.pressKey(InputConstants.KEY_F5);
+            game.waitTicks(3);
+            String front = camera.get();
+            check("F5 lets you look around", still.equals(bob) && behind.equals("12.4 0.5 90") && orbit.endsWith(" 30") && front.endsWith(" 210"),
+                    still + " / " + behind + " / " + orbit + " / " + front);
+            input.holdKeyFor(W, 10);
+            input.pressMouse(LEFT);
+            check("your body stays put", Math.abs(me(p -> p.getZ()) - z) < 0.01 && me(p -> p.getYRot()) == yaw, me(p -> p.getZ()) + " " + me(p -> p.getYRot()));
+            StringBuilder left = new StringBuilder();
+            for (int key : new int[] {InputConstants.KEY_ESCAPE, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL}) {
+                input.pressKey(key);
+                game.waitTicks(3);
+                boolean out = game.computeOnClient(mc -> !Spectate.active && ScreenAccess.get(mc) == null);
+                left.append(out);
+                on(Spectate::toggle);
+                game.waitTicks(2);
+            }
+            check("Esc and Ctrl leave", left.toString().equals("truetruetrue"), left);
+            on(Freecam::toggle);
+            boolean swapped = game.computeOnClient(mc -> !Spectate.active && Freecam.active);
+            on(Freecam::toggle);
+            if (!dedicated) game.takeScreenshot("spectate-done");
+            on(Spectate::toggle);
+            game.waitTicks(3);
+            on(() -> Config.spectateStop = false);
+            run("damage @a[limit=1] 1");
+            game.waitTicks(3);
+            boolean stays = game.computeOnClient(mc -> Spectate.active);
+            on(() -> Config.spectateStop = true);
+            game.waitTicks(15);
+            check("can keep going when hurt", stays && game.computeOnClient(mc -> Spectate.active), stays);
+            run("damage @a[limit=1] 1");
+            game.waitTicks(3);
+            check("stops when you take damage", game.computeOnClient(mc -> !Spectate.active && Toast.isSaying()
+                    && mc.options.getCameraType().isFirstPerson()), "");
+            game.waitTicks(15);
+            on(Spectate::toggle);
+            game.waitTicks(2);
+            game.runOnClient(mc -> mc.level.removeEntity(1_000_000, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+            game.waitTicks(3);
+            String next = camera.get(), only = game.computeOnClient(mc -> Spectate.label());
+            game.runOnClient(mc -> mc.level.removeEntity(1_000_001, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+            game.waitTicks(3);
+            check("moves on when they leave, and stops after the last", swapped && next.equals(bob) && only.equals("bob (1/1)")
+                    && game.computeOnClient(mc -> !Spectate.active && mc.options.getCameraType().isFirstPerson()), swapped + " " + next);
+            input.pressKey(InputConstants.KEY_E);
+            game.waitTicks(3);
+            boolean inventory = game.computeOnClient(mc -> ScreenAccess.get(mc) != null);
+            input.pressKey(ESC);
+            game.waitTicks(2);
+            input.pressKey(InputConstants.KEY_Q);
+            game.waitTicks(5);
+            check("E and Q work as usual again", inventory && serverMe(p -> p.getMainHandItem().isEmpty()), inventory);
+        });
+        section("tab list", () -> {
+            if (!dedicated) return; // there's no list alone
+            arena();
+            game.runOnClient(mc -> clearNotices(mc));
+            input.holdKey(InputConstants.KEY_TAB);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-plain");
+            game.runOnClient(mc -> {
+                var fake = new net.minecraft.client.network.OtherLocalPlayer(mc.level,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Alice"));
+                fake.setId(1_000_000);
+                fake.snapTo(0.5, 100, 6.5, 180, 10);
+                mc.level.addEntity(fake);
+                Spectate.toggle();
+            });
+            game.waitTicks(3);
+            game.takeScreenshot("tab-spectate");
+            input.pressKey(G);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-both");
+            on(Spectate::disable);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-toast");
+            input.releaseKey(InputConstants.KEY_TAB);
+            game.waitTicks(60);
+            check("the list moves back", game.computeOnClient(mc -> Toast.room()) == 0f, "");
+            game.runOnClient(mc -> mc.level.removeEntity(1_000_000, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+        });
         section("hitboxes", () -> {
             arena();
             run("summon pig 0.5 100 3.0 {NoAI:1b,Silent:1b,Health:10f}");
@@ -1331,5 +1539,19 @@ public class PlayTest implements FabricClientGameTest {
         input.releaseMouse(LEFT);
         game.waitTicks(10);
         return t;
+    }
+
+    /** 26.2 moved these too. */
+    private static void clearNotices(Minecraft mc) {
+        for (Object from : new Object[] {mc, mc.gui}) {
+            for (var method : from.getClass().getMethods()) {
+                if (method.getReturnType() != net.minecraft.client.gui.components.toasts.ToastManager.class) continue;
+                try {
+                    ((net.minecraft.client.gui.components.toasts.ToastManager) method.invoke(from)).clear();
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }
     }
 }

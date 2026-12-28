@@ -2,9 +2,9 @@ package com.qualityofcraft.mixin;
 
 import com.qualityofcraft.AutoSwing;
 import com.qualityofcraft.Critical;
-import com.qualityofcraft.Freecam;
 import com.qualityofcraft.KillAura;
 import com.qualityofcraft.PacketMine;
+import com.qualityofcraft.Spectate;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,6 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     @Shadow protected abstract boolean startAttack();
+
+    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    private void qoc$spectateKeys(CallbackInfo ci) {
+        Spectate.beforeKeys((Minecraft) (Object) this);
+    }
 
     /** A Critical hit that had to wait for its hop. */
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
@@ -48,7 +53,7 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void qoc$attack(CallbackInfoReturnable<Boolean> cir) {
-        if (Freecam.active) {
+        if (Spectate.away()) {
             cir.setReturnValue(false);
         } else if (PacketMine.onAttack((Minecraft) (Object) this)) {
             cir.setReturnValue(true);
@@ -59,12 +64,12 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void qoc$use(CallbackInfo ci) {
-        if (Freecam.active) ci.cancel();
+        if (Spectate.away()) ci.cancel();
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void qoc$mine(CallbackInfo ci) {
         // Packet Mine handles holding the button itself
-        if (Freecam.active || PacketMine.active) ci.cancel();
+        if (Spectate.away() || PacketMine.active) ci.cancel();
     }
 }

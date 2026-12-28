@@ -30,7 +30,7 @@ public final class AirJump {
                 || player.getAbilities().flying;
         boolean inAir = !supported && !wasSupported;
         wasSupported = supported;
-        if (active && tapped && inAir && !Freecam.active) jump(player);
+        if (active && tapped && inAir && !Spectate.away()) jump(player);
     }
 
     /** The same push a normal jump gives, including the extra nudge while sprinting. */

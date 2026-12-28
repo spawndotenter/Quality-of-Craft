@@ -48,7 +48,7 @@ public final class Overlay {
             }
             if (!Esp.active && !Tracers.active) return;
             for (Entity entity : client.level.entitiesForRendering()) {
-                if (entity == client.player || entity.isRemoved()) continue;
+                if (entity == client.player || entity.isRemoved() || Spectate.isEyes(entity)) continue;
                 String id = Hitboxes.id(entity.getType());
                 Marks.Mark box = Esp.active ? Esp.marks.all.get(id) : null;
                 Marks.Mark line = Tracers.active ? Tracers.marks.all.get(id) : null;

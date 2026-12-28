@@ -18,7 +18,7 @@ public final class AutoSwing {
 
     /** Checked every tick while no menu is open. The game's crosshair target already respects reach. */
     public static boolean shouldSwing(Minecraft client) {
-        if (!active || Freecam.active || ScreenAccess.get(client) != null) return false;
+        if (!active || Spectate.away() || ScreenAccess.get(client) != null) return false;
         LocalPlayer player = client.player;
         if (player == null || player.isUsingItem()) return false; // don't interrupt eating or blocking
         if (!(client.hitResult instanceof EntityHitResult)) return false;

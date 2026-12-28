@@ -52,7 +52,7 @@ public final class KillAura {
 
     public static void tick(Minecraft client) {
         LocalPlayer player = client.player;
-        if (!active || Freecam.active || ScreenAccess.get(client) != null || player == null || !player.isAlive()
+        if (!active || Spectate.away() || ScreenAccess.get(client) != null || player == null || !player.isAlive()
                 || player.isSpectator() || player.isUsingItem() || player.getAttackStrengthScale(0) < 1) return;
         if (player.getMainHandItem().has(DataComponents.PIERCING_WEAPON)) return; // spears have to be aimed
 
