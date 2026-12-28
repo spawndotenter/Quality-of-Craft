@@ -10,6 +10,7 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.Vec3d;
 
 /**
  * See what the players around you see, with their hearts, armor and hands, while your body stays put.
@@ -46,9 +47,13 @@ public final class Spectate {
             Toast.say("No other players nearby");
             return;
         }
+        start(client, others.stream().min(Comparator.comparingDouble(player -> player.squaredDistanceTo(client.player))).get());
+    }
+
+    private static void start(MinecraftClient client, AbstractClientPlayerEntity who) {
         Freecam.disable();
         owner = client.player;
-        target = others.stream().min(Comparator.comparingDouble(player -> player.squaredDistanceTo(owner))).get();
+        target = who;
         savedInput = owner.input;
         owner.input = new Input(); // does nothing, so no walking or jumping
         savedPerspective = client.options.getPerspective();
@@ -59,6 +64,27 @@ public final class Spectate {
         Toast.clear();
         count(client);
         active = true;
+    }
+
+    /** Freecam: spectates the player at the crosshair, however far away and even behind walls. */
+    public static void click(MinecraftClient client) {
+        if (!Freecam.active || client.player == null) return;
+        Vec3d eye = new Vec3d(Freecam.x, Freecam.y, Freecam.z), way = Vec3d.fromPolar(Freecam.pitch, Freecam.yaw);
+        AbstractClientPlayerEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (AbstractClientPlayerEntity player : others(client)) {
+            double distance = Math.sqrt(player.squaredDistanceTo(eye));
+            Vec3d end = eye.add(way.multiply(distance + 2));
+            boolean exact = player.getBoundingBox().contains(eye) || player.getBoundingBox().raycast(eye, end).isPresent();
+            // Far away they're only a few pixels, so a near miss will do
+            if (!exact && player.getBoundingBox().expand(0.1 + distance * 0.015).raycast(eye, end).isEmpty()) continue;
+            double score = exact ? distance : distance + 100000; // the nearest one, but only a near miss if nobody is hit
+            if (score < bestScore) {
+                bestScore = score;
+                best = player;
+            }
+        }
+        if (best != null) start(client, best);
     }
 
     public static void disable() {

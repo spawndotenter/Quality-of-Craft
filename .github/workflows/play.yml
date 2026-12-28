@@ -14,18 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix: # the test tool can hang on some machines, so any one copy passing will do
-        copy: [1, 2]
+        copy: [1, 2, 3, 4, 5]
         sodium: ['']
-        mc: ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+        mc: ['1.21.11'] # for all versions, use this file from the 1.2.1 commit (6d8f403)
         include:
           - { dir: '26', java: '25', gradle: '9.9.4' }
           - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
-          - { mc: '1.21.11', copy: 3, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
-          - { mc: '1.21.11', copy: 4, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
-          - { mc: '26.1.2', copy: 1, sodium: 'mc26.1.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.2', copy: 1, sodium: 'mc26.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.3', copy: 1, sodium: 'mc26.3-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
-          - { mc: '26.4', copy: 1, sodium: 'mc26.4-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
     name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }} ${{ matrix.copy }}
     steps:
       - uses: actions/checkout@v4

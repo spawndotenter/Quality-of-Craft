@@ -1043,7 +1043,7 @@ public class MenuScreen extends Screen {
 
         if (module == FREECAM) {
             description(ctx, "Fly the camera while you stay still.",
-                    "WASD move, Space up, Shift down,", "Sprint to go faster.");
+                    "WASD, Space and Shift move, Sprint is faster.", "Click a player to spectate them.");
         } else if (module == SPEED) {
             description(ctx, "Move at one fixed speed, in blocks",
                     "per second. Walking is about 4.3,", "sprinting about 5.6.");

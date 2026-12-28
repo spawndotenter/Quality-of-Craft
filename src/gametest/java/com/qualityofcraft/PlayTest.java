@@ -514,6 +514,50 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(3);
             if (!dedicated) game.takeScreenshot("freecam");
         });
+        section("click to spectate", () -> {
+            arena();
+            // Alice is close, bob is far behind her, and carol is behind a wall
+            run("fill 10 100 -3 10 104 3 stone");
+            game.runOnClient(mc -> {
+                double[][] spots = {{0.5, 6.5}, {0.5, 40.5}, {14.5, 0.5}};
+                String[] names = {"Alice", "bob", "carol"};
+                for (int i = 0; i < 3; i++) {
+                    var fake = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[i]));
+                    fake.setId(1_000_000 + i);
+                    fake.refreshPositionAndAngles(spots[i][0], 100, spots[i][1], 180, 0);
+                    mc.world.addEntity(fake);
+                }
+            });
+            game.waitTicks(3);
+            StringBuilder got = new StringBuilder();
+            float[] yaws = {0, -90, 90, 0};
+            for (int i = 0; i < yaws.length; i++) {
+                float yaw = yaws[i];
+                boolean second = i == 3; // from up high, past Alice
+                on(Freecam::toggle);
+                on(() -> {
+                    Freecam.yaw = yaw;
+                    Freecam.pitch = second ? (float) Math.toDegrees(Math.atan2(4, 40)) : 0;
+                    Freecam.x = 0.5;
+                    Freecam.y = second ? 105 : 101;
+                    Freecam.z = 0.5;
+                });
+                game.waitTicks(3);
+                if (i == 0 && !dedicated) game.takeScreenshot("click-aim");
+                input.pressMouse(i == 1 ? GLFW.GLFW_MOUSE_BUTTON_RIGHT : LEFT);
+                game.waitTicks(3);
+                got.append(game.computeOnClient(mc -> Spectate.active ? Spectate.label() : Freecam.active ? "freecam" : "nothing")).append(' ');
+                if (i == 0 && !dedicated) game.takeScreenshot("click-done");
+                on(() -> { Spectate.disable(); Freecam.disable(); });
+                game.waitTicks(2);
+            }
+            check("clicking a player in Freecam", got.toString().equals("Alice (1/3) carol (3/3) freecam bob (2/3) ")
+                    && game.computeOnClient(mc -> mc.options.getPerspective().isFirstPerson()), got);
+            game.runOnClient(mc -> {
+                for (int i = 0; i < 3; i++) mc.world.removeEntity(1_000_000 + i, net.minecraft.entity.Entity.RemovalReason.DISCARDED);
+            });
+        });
         section("fly", () -> {
             arena();
             on(Fly::toggle);

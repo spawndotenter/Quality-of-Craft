@@ -41,6 +41,7 @@ public abstract class MinecraftClientMixin {
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void qoc$attack(CallbackInfoReturnable<Boolean> cir) {
         if (Spectate.away()) {
+            Spectate.click((MinecraftClient) (Object) this);
             cir.setReturnValue(false);
         } else if (PacketMine.onAttack((MinecraftClient) (Object) this)) {
             cir.setReturnValue(true);
@@ -49,7 +50,9 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
     private void qoc$use(CallbackInfo ci) {
-        if (Spectate.away()) ci.cancel();
+        if (!Spectate.away()) return;
+        Spectate.click((MinecraftClient) (Object) this);
+        ci.cancel();
     }
 
     @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
