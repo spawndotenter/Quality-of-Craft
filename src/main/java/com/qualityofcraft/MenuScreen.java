@@ -55,7 +55,6 @@ public class MenuScreen extends Screen {
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
     private static final String NEWS = "New version available";
-    private static final int BLUE = 0xFF55AAFF;
 
     private static String version() {
         String version = versionOf("quality_of_craft");
@@ -66,7 +65,7 @@ public class MenuScreen extends Screen {
 
     /** Whether that's where the mouse is. */
     private boolean onNews(double x, double y) {
-        return Updates.available && x >= 3 && x < 7 + textRenderer.getWidth(Theme.text(NEWS)) && y >= height - 25 && y < height - 12;
+        return Updates.available && x >= 3 && x < 15 + textRenderer.getWidth(Theme.text(NEWS)) && y >= height - 30 && y < height - 13;
     }
 
     static String versionOf(String mod) {
@@ -252,10 +251,13 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().popMatrix();
 
         ctx.drawText(textRenderer, Theme.text(VERSION), 5, height - 11, faded(WHITE), true); // bottom left of the screen
-        if (Updates.available) {
+        if (Updates.available) { // in a box, as it can end up on top of the window
             Text news = Theme.text(NEWS);
-            if (onNews(mouseX, mouseY)) ctx.fill(5, height - 14, 5 + textRenderer.getWidth(news), height - 13, faded(BLUE));
-            ctx.drawText(textRenderer, news, 5, height - 23, faded(BLUE), true);
+            int blue = faded(Config.legacyMenu ? 0xFF55AAFF : 0xFF1F6FE5), w = textRenderer.getWidth(news);
+            box(ctx, 3, height - 30, w + 12, 17, faded(Shade.ACCENT.get()));
+            box(ctx, 4, height - 29, w + 10, 15, faded(Shade.CONTENT.get() | 0xFF000000));
+            ctx.drawText(textRenderer, news, 9, height - 25, blue, false);
+            if (onNews(mouseX, mouseY)) ctx.fill(9, height - 17, 9 + w, height - 16, blue);
         }
 
         // Back arrow, top left of the screen

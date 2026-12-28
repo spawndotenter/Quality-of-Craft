@@ -196,6 +196,10 @@ public class PlayTest implements FabricClientGameTest {
                 on(() -> Updates.available = true);
                 game.waitTicks(2);
                 game.takeScreenshot("new-version");
+                on(() -> Config.legacyMenu = true);
+                game.waitTicks(1);
+                game.takeScreenshot("new-version-dark");
+                on(() -> Config.legacyMenu = false);
                 input.pressMouse(LEFT);
                 game.waitTicks(1);
                 check("clicking it opens the page", before.isEmpty() && opened[0].equals("https://spawndotenter.men/QoC"), opened[0]);
