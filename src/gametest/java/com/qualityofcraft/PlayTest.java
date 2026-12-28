@@ -968,8 +968,9 @@ public class PlayTest implements FabricClientGameTest {
             arena();
             run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air");
             double[] run = sprint(false, () -> {}), jump = sprint(true, () -> {});
+            run("tp @a 0.5 100 0.5");
             int dig = mineTime();
-            run("tp @a 0.5 100 0.5", "item replace entity @a weapon.mainhand with iron_sword");
+            run("item replace entity @a weapon.mainhand with iron_sword");
             on(() -> AntiHunger.active = true);
             game.waitTicks(110);
             check("standing still is not kicked", me(p -> p != null && p.isOnGround()), "");
