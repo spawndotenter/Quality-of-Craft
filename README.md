@@ -23,3 +23,4 @@ Uses Yarn names (Mojang's in `26/`). Code is in `src/main/java/com/qualityofcraf
   `BlockEsp.java`, `Tracers.java`, `Esp.java`, `LongJump.java`, `JumpPower.java`, `AntiHunger.java`, `ToggleSneak.java` and `Spectate.java`, the other modules
 - `Config.java` saved settings, `Setting.java` their limits, and `Profiles.java` the profiles
 - `mixin/` hooks for the camera, mouse look and blocking clicks
+
