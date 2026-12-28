@@ -1,0 +1,36 @@
+name: probe
+on:
+  push:
+    branches: [multi-version]
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  signatures:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { mc: ['1.21.11'] }
+    name: signatures (${{ matrix.mc }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.2.1' }
+      - run: |
+          cat >> build.gradle <<'G'
+          tasks.register('printClasspath') { def cp = sourceSets.main.compileClasspath; doLast { new File(projectDir, 'cp.txt').text = cp.asPath } }
+          G
+          gradle printClasspath -q
+      - name: OUTPUT
+        shell: bash
+        run: |
+          set +e +o pipefail; CP="$(cat cp.txt)"; tr ':' '\n' < cp.txt | grep '\.jar$' | while read j; do unzip -Z1 "$j" 2>/dev/null; done | grep '\.class$' | sed 's/\.class$//' | sort -u > all.txt
+          find1() { grep -E "(^|/)$1$" all.txt | grep -vE "^(it/unimi|org/|com/google)" | head -${2:-2}; }
+          sig() { for c in $(find1 "$1"); do echo "@@@CODE $c#sig"; javap -p -cp "$CP" "${c//\//.}" | grep -vE "Compiled from|lambda|^}|private static final (org|int|float|double|net.minecraft.resources|net.minecraft.network.syncher)" | grep -E "${2:-.}" | head -${3:-70}; done; [ -n "$(find1 "$1")" ] || echo "@@@CODE MISSING#$1"; }
+          code() { for c in $(find1 "$1" 1); do echo "@@@CODE $c#$2"; javap -p -c -cp "$CP" "${c//\//.}" | awk -v m=" $2\\\\(" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|ldc|if|getstatic" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//; s/^[0-9]+: //' | head -${3:-90}; done; }
+          show() { echo "@@@CODE $1#$2"; for f in $(find1 "$1" 1); do javap -p -c -cp "$CP" "${f//\//.}" | awk -v m="$2" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|getstatic|getfield|if" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//' | cut -c1-230 | head -${3:-60}; done; }
+          sig InGameHud; show InGameHud ' (getCameraPlayer|renderStatusBars|renderArmor|renderFood|renderHotbar|renderMainHud|renderAirBubbles)\\(' 230; show InGameHud ' tick\\(' 60; show InGameHud ' renderHeldItemTooltip\\(' 30
+          sig HeldItemRenderer; show HeldItemRenderer ' (updateHeldItems|renderItem|renderArm|renderArmHoldingItem|renderFirstPersonItem|getHandRenderType|renderMapInBothHands|renderMapInOneHand|getUsingItemHandRenderType)\\(' 420; show GameRenderer ' renderHand' 90 | tail -45
+          sig PlayerEquipment; sig PlayerInventory "elected"; show LivingEntity ' equipStack\\(' 30; show PlayerEntity ' equipStack\\(' 20
