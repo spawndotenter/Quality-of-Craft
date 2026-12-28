@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /** The hands of the player you're spectating, with what they hold and how they swing and use it, in place of yours. */
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
+    private static final String RENDER = "renderItem(FLnet/minecraft/client/util/math/MatrixStack;"
+            + "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V";
     @ModifyExpressionValue(method = "updateHeldItems", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/network/ClientPlayerEntity;getMainHandStack()Lnet/minecraft/item/ItemStack;"))
     private ItemStack qoc$mainHand(ItemStack yours) {
@@ -62,19 +64,19 @@ public abstract class HeldItemRendererMixin {
         return Spectate.active ? Spectate.shown().getActiveHand() : yours;
     }
 
-    @ModifyExpressionValue(method = "renderItem", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
+    @ModifyExpressionValue(method = RENDER, at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
             target = "Lnet/minecraft/client/network/ClientPlayerEntity;preferredHand:Lnet/minecraft/util/Hand;"))
     private Hand qoc$swingingHand(Hand yours) {
         return Spectate.active ? Spectate.shown().preferredHand : yours;
     }
 
-    @WrapOperation(method = "renderItem", at = @At(value = "INVOKE",
+    @WrapOperation(method = RENDER, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/network/ClientPlayerEntity;getHandSwingProgress(F)F"))
     private float qoc$swing(ClientPlayerEntity you, float tickProgress, Operation<Float> usual) {
         return Spectate.active ? Spectate.shown().getHandSwingProgress(tickProgress) : usual.call(you, tickProgress);
     }
 
-    @WrapOperation(method = "renderItem", at = @At(value = "INVOKE",
+    @WrapOperation(method = RENDER, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/network/ClientPlayerEntity;getLerpedPitch(F)F"))
     private float qoc$pitch(ClientPlayerEntity you, float tickProgress, Operation<Float> usual) {
         return Spectate.active ? Spectate.shown().getLerpedPitch(tickProgress) : usual.call(you, tickProgress);
