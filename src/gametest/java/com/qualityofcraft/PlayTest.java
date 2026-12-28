@@ -1362,6 +1362,7 @@ public class PlayTest implements FabricClientGameTest {
         section("tab list", () -> {
             if (!dedicated) return; // there's no list alone
             arena();
+            game.runOnClient(mc -> mc.getToastManager().clear());
             input.holdKey(GLFW.GLFW_KEY_TAB);
             game.waitTicks(3);
             game.takeScreenshot("tab-plain");

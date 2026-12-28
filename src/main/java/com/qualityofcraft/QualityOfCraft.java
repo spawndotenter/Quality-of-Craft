@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -114,6 +115,13 @@ public class QualityOfCraft implements ClientModInitializer {
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
         HudElementRegistry.addLast(Identifier.of("quality_of_craft", "toast"),
                 (ctx, tickCounter) -> Toast.render(ctx));
+        // The list of players moves down for it. Moving all of its layer works no matter which mod draws the list.
+        HudElementRegistry.replaceElement(VanillaHudElements.PLAYER_LIST, list -> (ctx, tickCounter) -> {
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(0, Toast.room());
+            list.render(ctx, tickCounter);
+            ctx.getMatrices().popMatrix();
+        });
         // Round button in the top right of the title screen and pause menu
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen || screen instanceof GameMenuScreen) {
