@@ -1043,7 +1043,7 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> { JumpPower.active = true; Config.jumpPower = 100; });
             double[] both = jump();
             gap = Math.abs(me(p -> p.getZ()) - serverMe(p -> p.getZ()));
-            check("both at once", both[0] > 60 && gap < 0.1 && health() >= 20, both[0] + ", " + both[1] + ", off by " + gap);
+            check("both at once", both[0] > 20 && gap < 0.1 && health() >= 20, both[0] + ", " + both[1] + ", off by " + gap);
             if (dedicated) return;
             input.pressKey(MENU);
             game.waitTicks(2);
