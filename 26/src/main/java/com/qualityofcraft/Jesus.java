@@ -43,7 +43,7 @@ public final class Jesus {
         FluidState fluid = state.getFluidState();
         if (fluid.isEmpty()) return null;
         Entity entity = ((EntityCollisionContext) context).getEntity();
-        if (entity == null || !isYou(entity) || entity.isShiftKeyDown()) return null;
+        if (entity == null || !isYou(entity) || ToggleSneak.byHand(entity)) return null;
         double height = fluid.getHeight(world, pos);
         if (entity.getY() < pos.getY() + height - 1.0e-5) return null; // already below it
         return Shapes.box(0, 0, 0, 1, height, 1);
@@ -74,7 +74,7 @@ public final class Jesus {
     public static Vec3 rise(Entity entity, MoverType type, Vec3 movement) {
         if (!active || Freecam.active || type != MoverType.SELF) return movement;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (entity != player || player.isShiftKeyDown() || player.getAbilities().flying
+        if (entity != player || ToggleSneak.byHand(player) || player.getAbilities().flying
                 || player.isPassenger() || !(player.isInWater() || player.isInLava())) {
             return movement;
         }

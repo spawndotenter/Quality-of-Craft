@@ -76,7 +76,7 @@ public final class Critical {
     }
 
     private static void pauseSprint(LocalPlayer player) {
-        wasSprinting = player.isSprinting();
+        wasSprinting = player.isSprinting() && !AntiHunger.hidesSprint(player); // as far as the server knows
         if (wasSprinting) player.connection.send(
                 new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
     }
@@ -142,6 +142,11 @@ public final class Critical {
                 player.onGround(), player.horizontalCollision));
         if (wasSprinting) handler.send(
                 new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
+    }
+
+    /** Whether the server has been told you're in the air for this hit. */
+    static boolean isHopping() {
+        return sentPacket || landing;
     }
 
     private static boolean shouldSendCrit(Minecraft client) {

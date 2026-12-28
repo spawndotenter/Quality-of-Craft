@@ -26,6 +26,8 @@ public final class Config {
     public static int totemDelay = 0;       // ticks
     public static int totemHealth = 10;     // half hearts
     public static boolean totemElytra = true, totemFall = true, totemExplosion = true;
+    public static double longJump = 2, jumpPower = 2; // times a normal jump
+    public static boolean hungerSprint = true, hungerGround = true; // what Anti-Hunger keeps from the server
     public static int auraTargets = 1; // attacked at once
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
@@ -53,6 +55,15 @@ public final class Config {
         Properties p = new Properties();
         try (Reader in = Files.newBufferedReader(file())) {
             p.load(in);
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("[Quality of Craft] Could not read settings: " + e);
+            return;
+        }
+        read(p);
+    }
+
+    static void read(Properties p) {
+        try {
             noLimits = Boolean.parseBoolean(p.getProperty("noLimits", "false"));
             speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
             fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
@@ -72,6 +83,10 @@ public final class Config {
             totemFall = Boolean.parseBoolean(p.getProperty("autoTotem.fall", "true"));
             totemExplosion = Boolean.parseBoolean(p.getProperty("autoTotem.explosion", "true"));
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
+            longJump = Double.parseDouble(p.getProperty("longJump.distance", "2"));
+            jumpPower = Double.parseDouble(p.getProperty("jumpPower.height", "2"));
+            hungerSprint = Boolean.parseBoolean(p.getProperty("antiHunger.sprint", "true"));
+            hungerGround = Boolean.parseBoolean(p.getProperty("antiHunger.ground", "true"));
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
                 if (p.containsKey(key)) marks(key).load(p.getProperty(key));
@@ -105,12 +120,21 @@ public final class Config {
                 if (menuSize == 100) menuSize = DEFAULT_SIZE;
                 if (font.equals("default")) font = DEFAULT_FONT;
             }
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             System.err.println("[Quality of Craft] Could not read settings: " + e);
         }
     }
 
     public static void save() {
+        try (Writer out = Files.newBufferedWriter(file())) {
+            write().store(out, "Quality of Craft");
+        } catch (IOException e) {
+            System.err.println("[Quality of Craft] Could not save settings: " + e);
+        }
+    }
+
+    /** Every setting as it is now. */
+    static Properties write() {
         Properties p = new Properties();
         p.setProperty("noLimits", Boolean.toString(noLimits));
         p.setProperty("freecam.speed", Integer.toString(speed));
@@ -132,6 +156,10 @@ public final class Config {
         p.setProperty("autoTotem.fall", Boolean.toString(totemFall));
         p.setProperty("autoTotem.explosion", Boolean.toString(totemExplosion));
         p.setProperty("killAura.targets", Integer.toString(auraTargets));
+        p.setProperty("longJump.distance", Double.toString(longJump));
+        p.setProperty("jumpPower.height", Double.toString(jumpPower));
+        p.setProperty("antiHunger.sprint", Boolean.toString(hungerSprint));
+        p.setProperty("antiHunger.ground", Boolean.toString(hungerGround));
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
@@ -152,11 +180,7 @@ public final class Config {
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);
         p.setProperty("theme.defaults", "2");
-        try (Writer out = Files.newBufferedWriter(file())) {
-            p.store(out, "Quality of Craft");
-        } catch (IOException e) {
-            System.err.println("[Quality of Craft] Could not save settings: " + e);
-        }
+        return p;
     }
 
     private static Marks marks(String key) {

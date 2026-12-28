@@ -24,7 +24,7 @@ public final class Speed {
         // Leave flying, gliding, swimming, climbing, riding and sneaking alone
         if (player.getAbilities().flying || player.isFallFlying() || player.onClimbable()
                 || player.isInWater() || player.isInLava() || player.isPassenger()
-                || player.isShiftKeyDown()) {
+                || ToggleSneak.byHand(player)) {
             return movement;
         }
         Options o = client.options;

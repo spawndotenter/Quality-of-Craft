@@ -1,7 +1,10 @@
 package com.qualityofcraft.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.qualityofcraft.AntiHunger;
 import com.qualityofcraft.Hitboxes;
 import com.qualityofcraft.Nudge;
+import com.qualityofcraft.ToggleSneak;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,11 +14,40 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Applies a Nudge to the once-a-tick position packet, and looks wider for big Hitboxes. */
+/** Toggle Sneak, a Nudge to the once-a-tick position packet, what Anti-Hunger tells the server, and a wider look for big Hitboxes. */
 @Mixin(LocalPlayer.class)
 public abstract class LocalPlayerMixin {
     /** The game always sends your position once this reaches 20. */
     @Shadow private int positionReminder;
+
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/player/ClientInput;tick()V"))
+    private void qoc$sneak(CallbackInfo ci) {
+        ToggleSneak.apply((LocalPlayer) (Object) this);
+    }
+
+    @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/player/Input;shift()Z"))
+    private boolean qoc$goDown(boolean sneaking) {
+        return ToggleSneak.goesDown((LocalPlayer) (Object) this, sneaking);
+    }
+
+    @Inject(method = "sendPosition", at = @At("HEAD"))
+    private void qoc$beforeMove(CallbackInfo ci) {
+        AntiHunger.beforeMove((LocalPlayer) (Object) this);
+    }
+
+    @Redirect(method = "sendPosition", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private boolean qoc$ground(LocalPlayer player) {
+        return AntiHunger.reportedGround();
+    }
+
+    @Redirect(method = "sendIsSprintingIfNeeded", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/LocalPlayer;isSprinting()Z"))
+    private boolean qoc$sprinting(LocalPlayer player) {
+        return player.isSprinting() && !AntiHunger.hidesSprint(player);
+    }
 
     @Inject(method = "sendPosition", at = @At("HEAD"))
     private void qoc$beforeSend(CallbackInfo ci) {

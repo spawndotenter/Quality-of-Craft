@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -64,6 +65,8 @@ public class PlayTest implements FabricClientGameTest {
         if (XRay.active) XRay.toggle();
         Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
         BlockEsp.active = Tracers.active = Esp.active = false;
+        LongJump.active = JumpPower.active = AntiHunger.active = ToggleSneak.active = false;
+        Config.longJump = Config.jumpPower = 2;
         Config.auraTargets = 1;
         Config.flyLegacy = false;
         Config.critChance = 100;
@@ -160,6 +163,52 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("menu key", () -> {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                clickMenu(50, 75);
+                clickMenu(364, 219);
+                game.takeScreenshot("menu-key-listening");
+                input.pressKey(G); // Speed's
+                game.waitTicks(1);
+                game.takeScreenshot("menu-key-taken");
+                boolean taken = game.computeOnClient(mc -> QualityOfCraft.openKey.saveString()).equals("key.keyboard.grave.accent");
+                clickMenu(364, 219);
+                input.pressKey(ESC);
+                game.waitTicks(1);
+                boolean kept = game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen
+                        && QualityOfCraft.openKey.saveString().equals("key.keyboard.grave.accent"));
+                clickMenu(364, 219);
+                input.pressKey(InputConstants.KEY_M);
+                game.waitTicks(1);
+                game.takeScreenshot("menu-key-new");
+                clickMenu(50, 47);
+                game.takeScreenshot("dark-mode");
+                input.pressKey(InputConstants.KEY_M);
+                game.waitTicks(2);
+                boolean closes = game.computeOnClient(mc -> ScreenAccess.get(mc) == null);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                boolean old = game.computeOnClient(mc -> ScreenAccess.get(mc) == null);
+                input.pressKey(InputConstants.KEY_M);
+                game.waitTicks(2);
+                boolean opens = game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen);
+                check("the menu's key can be changed", taken && kept && closes && old && opens,
+                        taken + " " + kept + " " + closes + " " + old + " " + opens);
+                clickMenu(50, 20);
+                openSettings(16);
+                clickMenu(340, 101);
+                clickMenu(331, 25); // where All used to be
+                check("no All for blocks", game.computeOnClient(mc -> BlockEsp.marks.all.size()) == 2, "");
+                game.takeScreenshot("blocks-no-all");
+                for (int i = 0; i < 3; i++) input.pressKey(ESC);
+                game.waitTicks(2);
+                on(() -> {
+                    QualityOfCraft.openKey.setKey(InputConstants.getKey("key.keyboard.grave.accent"));
+                    KeyMapping.resetMapping();
+                });
+            });
+            section("profiles", this::profiles);
             section("looks", this::looks);
             section("fog", () -> { // under water, where fog is thickest
                 arena();
@@ -192,6 +241,25 @@ public class PlayTest implements FabricClientGameTest {
                 check("done", true, "");
             });
             section("highlights", this::highlights);
+            section("tracer sway", () -> {
+                arena();
+                run("fill -3 99 -12 3 99 60 black_concrete", "fill -3 100 -12 3 106 60 air", "summon cow 2.5 100 34.0 {NoAI:1b,Silent:1b}",
+                        "summon husk -2.5 100 -11.0 {NoAI:1b,Silent:1b}");
+                on(() -> {
+                    Tracers.marks.load("minecraft:cow=FFFF55,minecraft:husk=FF55CC");
+                    Tracers.active = true;
+                });
+                look(0, 20);
+                check("view bobbing is on", game.computeOnClient(mc -> mc.options.bobView().get()), "");
+                input.holdKey(W);
+                game.waitTicks(20);
+                for (int i = 0; i < 6; i++) {
+                    game.waitTicks(3);
+                    game.takeScreenshot("sway-" + i);
+                }
+                input.releaseKey(W);
+                on(() -> Tracers.marks.load("minecraft:player=FF5555"));
+            });
             section("kill aura and totem menu", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -513,14 +581,10 @@ public class PlayTest implements FabricClientGameTest {
         input.pressKey(MENU);
         game.waitTicks(2);
         clickMenu(50, 20);
-        input.scroll(-20);
-        game.waitTicks(1);
-        clickMenu(253, 32); // the last module, alone on the top row
+        openSettings(18);
         game.takeScreenshot("settings-esp");
         clickMenu(133, 25);
-        input.scroll(2); // Block ESP is one row up
-        game.waitTicks(1);
-        clickMenu(253, 32);
+        openSettings(16);
         clickMenu(340, 101);
         game.takeScreenshot("block-list");
         input.typeChars("gold ore");
@@ -545,24 +609,124 @@ public class PlayTest implements FabricClientGameTest {
         }
     }
 
+    private String setup() {
+        return game.computeOnClient(mc -> Speed.active + " " + Reach.active + " " + XRay.active + " " + Config.moveSpeed + " " + Esp.marks.save()
+                + " | " + Config.themeHue + " " + Config.font + " | " + Config.openAnimation + " " + Config.noLimits
+                + " | " + QualityOfCraft.speedKey.saveString());
+    }
+
+    private void profiles() {
+        on(() -> { while (!Profiles.all.isEmpty()) Profiles.delete(Profiles.all.get(0)); });
+        input.pressKey(MENU);
+        game.waitTicks(2);
+        clickMenu(50, 225);
+        game.takeScreenshot("profiles-empty");
+        Runnable first = () -> {
+            Speed.active = true;
+            Reach.active = false;
+            if (XRay.active) XRay.toggle();
+            Config.moveSpeed = 9;
+            Esp.marks.load("minecraft:cow=55FF55+");
+            Config.themeHue = 215;
+            Config.font = "code";
+            Config.openAnimation = "zoom";
+            QualityOfCraft.speedKey.setKey(InputConstants.getKey("key.keyboard.j"));
+        };
+        Runnable second = () -> {
+            Speed.active = false;
+            Reach.active = true;
+            if (!XRay.active) XRay.toggle();
+            Config.moveSpeed = 3;
+            Esp.marks.load("minecraft:player=FF5555");
+            Config.themeHue = Theme.PINK_HUE;
+            Config.font = Config.DEFAULT_FONT;
+            Config.openAnimation = "instant";
+            QualityOfCraft.speedKey.setKey(InputConstants.getKey("key.keyboard.g"));
+        };
+        String a = "true false false 9.0 minecraft:cow=55FF55+", b = "false true true 3.0 minecraft:player=FF5555";
+        String pink = " | 313 rounded | instant false | key.keyboard.g", blue = " | 215 code | zoom false | key.keyboard.j";
+        on(first);
+        clickMenu(364, 25); // new
+        input.typeChars("PvP");
+        input.pressKey(InputConstants.KEY_RETURN);
+        game.waitTicks(1);
+        on(second);
+        game.waitTicks(1);
+        game.takeScreenshot("profile-page");
+        input.pressKey(ESC);
+        game.waitTicks(1);
+        clickMenu(366, 55); // load
+        game.takeScreenshot("profiles-one");
+        check("a profile keeps only the modules by default", setup().equals(a + pink), setup());
+        check("and its name", game.computeOnClient(mc -> Profiles.all.get(0).name).equals("PvP"), "");
+
+        on(first);
+        clickMenu(200, 55); // open it
+        for (int y : new int[] {122, 145, 168}) clickMenu(364, y);
+        on(second);
+        clickMenu(271, 201); // load
+        check("theme, config and keybinds too", setup().equals(a + blue), setup());
+        game.takeScreenshot("profile-all");
+        on(second);
+        clickMenu(171, 201); // save
+        on(first);
+        clickMenu(271, 201);
+        check("saving updates it", setup().equals(b + pink), setup());
+        clickMenu(364, 122); // theme off
+        on(first);
+        clickMenu(271, 201);
+        check("parts you leave out stay as they are", setup().equals(b + " | 215 code | instant false | key.keyboard.g"), setup());
+        on(second);
+        game.waitTicks(1);
+
+        clickMenu(133, 25);
+        for (int i = 0; i < 19; i++) {
+            clickMenu(364, 25);
+            input.pressKey(ESC); // stop naming it
+            input.pressKey(ESC); // back to the list
+        }
+        clickMenu(364, 25); // no room for another
+        check("up to 20", game.computeOnClient(mc -> Profiles.all.size()) == 20, game.computeOnClient(mc -> Profiles.all.size()));
+        input.scroll(40);
+        game.waitTicks(1);
+        game.takeScreenshot("profiles-full");
+        String names = game.computeOnClient(mc -> { Profiles.find(); return Profiles.all.get(0).name + Profiles.all.get(0).parts + Profiles.all.get(19).name; });
+        check("they're still there after a restart", names.equals("PvP[MODULES, CONFIG, KEYBINDS]Profile 19"), names);
+        clickMenu(200, 55);
+        clickMenu(371, 201);
+        game.takeScreenshot("profile-delete");
+        int asked = game.computeOnClient(mc -> Profiles.all.size());
+        clickMenu(371, 201);
+        check("deleting asks first", asked == 20 && game.computeOnClient(mc -> Profiles.all.size()) == 19
+                && game.computeOnClient(mc -> Profiles.all.get(0).name).equals("Profile 1"), asked);
+        on(() -> {
+            while (!Profiles.all.isEmpty()) Profiles.delete(Profiles.all.get(0));
+            Config.moveSpeed = 6.5;
+            Config.save();
+        });
+        clickMenu(50, 20);
+        input.pressKey(MENU);
+        game.waitTicks(2);
+    }
+
     private void limits() {
         input.pressKey(MENU);
         game.waitTicks(2);
         clickMenu(50, 20);
-        input.scroll(20);
+        input.scroll(40);
         game.waitTicks(1);
         clickMenu(403, 32); // Speed's settings
         double limited = typeSpeed("250"), exact = typeSpeed("7.25");
         clickMenu(389, 101);
         double stepped = game.computeOnClient(mc -> Config.moveSpeed);
         clickMenu(50, 75);
-        clickMenu(364, 213);
+        clickMenu(364, 195);
         game.takeScreenshot("no-limits");
         clickMenu(50, 20);
         clickMenu(403, 32);
         double free = typeSpeed("250"), top = typeSpeed("99999");
         clickMenu(50, 75);
-        clickMenu(364, 213);
+        clickMenu(364, 195);
         double back = game.computeOnClient(mc -> Config.moveSpeed);
         check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
                 limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
@@ -592,23 +756,23 @@ public class PlayTest implements FabricClientGameTest {
         on(() -> now += 5000);
         game.waitTicks(1);
         for (int i = 0; i < 3; i++) clickMenu(409, 21);
-        clickMenu(271, 99); // close: Fade, which plays once
+        clickMenu(271, 95); // close: Fade, which plays once
         on(() -> now += 250);
         game.waitTicks(2);
         game.takeScreenshot("config-preview");
         on(() -> now += 5000);
         game.waitTicks(2);
-        for (int i = 0; i < 2; i++) clickMenu(319, 75);
+        for (int i = 0; i < 2; i++) clickMenu(319, 71);
         check("picking animations and times", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen
                 && Config.openAnimation.equals("zoom") && Config.openMs == 800
                 && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
                 game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
-        clickMenu(364, 131);
+        clickMenu(364, 121);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurriness() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 131);
-        clickMenu(271, 183);
-        for (int i = 0; i < 5; i++) clickMenu(409, 159);
+        clickMenu(364, 121);
+        clickMenu(271, 168);
+        for (int i = 0; i < 5; i++) clickMenu(409, 145);
         check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
                 game.computeOnClient(mc -> Config.blurMs));
         on(() -> now += 5000);
@@ -665,6 +829,66 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(2);
     }
 
+    /** What the last moments cost, in the game's own measure: 4 is one point of hunger or saturation. */
+    private double hunger(boolean reset) {
+        return serverMe(p -> {
+            var food = p.getFoodData();
+            try {
+                var field = food.getClass().getDeclaredField("exhaustionLevel");
+                field.setAccessible(true);
+                double cost = field.getFloat(food) + 4 * (40 - food.getFoodLevel() - food.getSaturationLevel());
+                if (reset) {
+                    field.setFloat(food, 0);
+                    food.setFoodLevel(20);
+                    food.setSaturation(20);
+                }
+                return cost;
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    /** Sprints for 4 seconds, jumping if asked. Returns the hunger it cost and how far it went. */
+    private double[] sprint(boolean jumping, Runnable partway) {
+        run("tp @a 0.5 100 -10.5 0 0");
+        game.waitTicks(10);
+        hunger(true);
+        input.holdKey(InputConstants.KEY_LCONTROL);
+        input.holdKey(W);
+        game.waitTicks(10);
+        partway.run();
+        if (jumping) input.holdKey(SPACE);
+        game.waitTicks(70);
+        double far = me(p -> p.getZ()) + 10.5;
+        for (int key : new int[] {SPACE, W, InputConstants.KEY_LCONTROL}) input.releaseKey(key);
+        game.waitTicks(20);
+        return new double[] {hunger(false), far};
+    }
+
+    /** Jumps once, walking, and returns how high and how far that went. */
+    private double[] jump() {
+        run("tp @a 0.5 100 -10.5 0 0");
+        game.waitTicks(10);
+        input.holdKey(W);
+        game.waitTicks(8);
+        input.holdKey(SPACE);
+        double from = 0, top = 0;
+        while (me(p -> p.onGround())) {
+            from = me(p -> p.getZ());
+            game.waitTick();
+        }
+        input.releaseKey(SPACE);
+        for (int i = 0; i < 400 && !me(p -> p.onGround()); i++) {
+            top = Math.max(top, me(p -> p.getY()));
+            game.waitTick();
+        }
+        double far = me(p -> p.getZ()) - from;
+        input.releaseKey(W);
+        game.waitTicks(20);
+        return new double[] {top - 100, far};
+    }
+
     private void aimAt(double x, double y, double z) {
         double dx = x - me(p -> p.getX()), dy = y - me(p -> p.getEyeY()), dz = z - me(p -> p.getZ());
         look((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
@@ -707,6 +931,14 @@ public class PlayTest implements FabricClientGameTest {
     private boolean aimingAtPig() {
         return game.computeOnClient(mc -> mc.hitResult instanceof EntityHitResult hit
                 && Hitboxes.id(hit.getEntity().getType()).equals("minecraft:pig"));
+    }
+
+    /** Opens a module's settings from the list, by its place in it. */
+    private void openSettings(int module) {
+        input.scroll(40);
+        input.scroll(-(module / 2) * 2); // two notches a row, so it ends up at the top
+        game.waitTicks(1);
+        clickMenu(module % 2 == 0 ? 253 : 403, 32);
     }
 
     /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
@@ -760,6 +992,162 @@ public class PlayTest implements FabricClientGameTest {
             check("Reach mines 4.6 blocks away", !digsNormal && digsFar, digsNormal + " -> " + digsFar);
             boolean further = digs(6);
             check(dedicated ? "Reach stops where the server does" : "Reach mines 5.6 blocks away", further != dedicated, further);
+        });
+        section("jumps", () -> {
+            arena();
+            double[] normal = jump();
+            on(() -> LongJump.active = true);
+            double[] far = jump();
+            on(() -> { LongJump.active = false; JumpPower.active = true; });
+            double[] high = jump();
+            check("Long Jump goes 2x farther", Math.abs(far[1] / normal[1] - 2) < 0.1 && Math.abs(far[0] - normal[0]) < 0.01,
+                    normal[1] + " -> " + far[1]);
+            check("Jump Power goes 2x higher", Math.abs(high[0] / normal[0] - 2) < 0.02, normal[0] + " -> " + high[0]);
+            on(() -> { NoFallDamage.active = true; Config.jumpPower = 100; });
+            double[] top = jump();
+            check("Jump Power at 100x", Math.abs(top[0] / normal[0] - 100) < 1 && health() >= 20, top[0] + ", health " + health());
+            on(() -> { JumpPower.active = false; LongJump.active = true; Config.longJump = 50; });
+            double[] longest = jump();
+            double gap = Math.abs(me(p -> p.getZ()) - serverMe(p -> p.getZ()));
+            check("Long Jump at 50x", longest[1] > 40 * normal[1] && gap < 0.1 && health() >= 20, longest[1] / normal[1] + "x, off by " + gap);
+            on(() -> { JumpPower.active = true; Config.jumpPower = 100; });
+            double[] both = jump();
+            gap = Math.abs(me(p -> p.getZ()) - serverMe(p -> p.getZ()));
+            check("both at once", Math.abs(both[0] / normal[0] - 100) < 1 && gap < 0.1 && health() >= 20, both[0] + ", " + both[1] + ", off by " + gap);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(19);
+            game.takeScreenshot("settings-long-jump");
+            clickMenu(133, 25);
+            openSettings(20);
+            game.takeScreenshot("settings-jump-power");
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
+        section("anti-hunger", () -> {
+            arena();
+            run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air");
+            double[] run = sprint(false, () -> {}), jump = sprint(true, () -> {});
+            run("tp @a 0.5 100 0.5");
+            mineTime(); // the game pauses a little after each block, so skip the first
+            int dig = mineTime();
+            run("item replace entity @a weapon.mainhand with iron_sword");
+            on(() -> AntiHunger.active = true);
+            game.waitTicks(110);
+            check("standing still is not kicked", me(p -> p != null && p.onGround()), "");
+            double[] free = sprint(false, () -> {}), hop = sprint(true, () -> {});
+            check("sprinting costs almost nothing", run[0] > 1.5 && free[0] < 0.1, run[0] + " -> " + free[0]);
+            check("jumping costs almost nothing", jump[0] > 1.5 && hop[0] < 0.1, jump[0] + " -> " + hop[0]);
+            check("you're just as fast", Math.abs(free[1] - run[1]) < 0.5 && Math.abs(hop[1] - jump[1]) < 1,
+                    run[1] + " -> " + free[1] + ", " + jump[1] + " -> " + hop[1]);
+            on(() -> AntiHunger.active = false);
+            double[] midway = sprint(false, () -> on(() -> AntiHunger.active = true));
+            check("turning it on doesn't slow you down", Math.abs(midway[1] - run[1]) < 0.5, run[1] + " -> " + midway[1]);
+            on(() -> { Config.hungerGround = false; });
+            double[] sprintOnly = sprint(true, () -> {});
+            on(() -> { Config.hungerGround = true; Config.hungerSprint = false; });
+            double[] groundOnly = sprint(true, () -> {});
+            on(() -> { Config.hungerSprint = true; });
+            check("each option helps by itself", sprintOnly[0] < jump[0] * 0.25 && groundOnly[0] < jump[0] * 0.25,
+                    sprintOnly[0] + ", " + groundOnly[0]);
+            run("clear @a", "tp @a 0.5 100 0.5");
+            int digStill = mineTime();
+            check("digging is as fast", Math.abs(digStill - dig) <= 1, dig + " -> " + digStill + " ticks");
+            // Short grass breaks at once, and only if the server agrees
+            run("setblock 0 99 2 grass_block", "setblock 0 100 2 short_grass");
+            aim(0, 100, 2);
+            input.pressMouse(LEFT);
+            game.waitTicks(6);
+            check("plants break at once", airAt(0, 100, 2) && game.computeOnClient(mc -> mc.level.getBlockState(new BlockPos(0, 100, 2)).isAir()), "");
+            float hurt = drop(12);
+            check("falls hurt as usual", hurt < 15 && hurt > 0, hurt);
+            arena();
+            run("item replace entity @a weapon.mainhand with iron_sword");
+            String quiet = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            run("summon husk 0.5 100 2.5" + quiet, "summon husk 1.4 100 2.5" + quiet);
+            aimAt(0.5, 101, 2.5);
+            game.waitTicks(20);
+            input.pressMouse(LEFT);
+            game.waitTicks(4);
+            check("sword sweeps still work", hurt().equals("husk husk"), hurt());
+            if (dedicated) {
+                run("kill @e[type=husk]", "clear @a");
+                on(() -> Critical.active = true);
+                float crit = pigDamage(() -> input.pressMouse(LEFT));
+                check("Critical still works", crit > 1.4 && crit < 1.6, crit);
+                return;
+            }
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(21);
+            game.takeScreenshot("settings-anti-hunger");
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
+        section("toggle sneak", () -> {
+            arena();
+            Supplier<Boolean> sneaking = () -> {
+                game.waitTicks(5);
+                return serverMe(p -> p.isShiftKeyDown() && p.isCrouching());
+            };
+            boolean before = sneaking.get();
+            on(() -> ToggleSneak.active = true);
+            boolean plain = sneaking.get();
+            input.pressKey(MENU);
+            boolean menu = sneaking.get();
+            if (!dedicated) {
+                openSettings(22);
+                game.takeScreenshot("settings-toggle-sneak");
+                input.pressKey(ESC);
+            }
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            input.pressKey(InputConstants.KEY_E);
+            boolean inventory = sneaking.get() && game.computeOnClient(mc -> ScreenAccess.get(mc) != null);
+            input.pressKey(ESC);
+            game.waitTicks(2);
+            on(Freecam::toggle);
+            boolean freecam = sneaking.get();
+            if (!dedicated) game.takeScreenshot("freecam-sneak");
+            on(() -> ToggleSneak.active = false);
+            boolean stops = !sneaking.get();
+            on(() -> { ToggleSneak.active = true; });
+            boolean again = sneaking.get();
+            on(Freecam::toggle);
+            boolean after = sneaking.get();
+            check("sneaks everywhere", !before && plain && menu && inventory && freecam && again && after,
+                    plain + " menu " + menu + " inventory " + inventory + " freecam " + freecam + " " + again + " after " + after);
+            check("stops in Freecam too", stops, "");
+            run("fill -12 99 6 12 99 12 air", "tp @a 0.5 100 3.5 0 0");
+            input.holdKeyFor(W, 60);
+            game.waitTicks(5);
+            check("holds you at an edge", me(p -> p.getY()) == 100 && me(p -> p.getZ()) > 5.9, me(p -> p.getZ()));
+            on(Fly::toggle);
+            game.waitTicks(20);
+            double y = me(p -> p.getY());
+            game.waitTicks(30);
+            double later = me(p -> p.getY());
+            input.holdKeyFor(InputConstants.KEY_LSHIFT, 10);
+            double down = me(p -> p.getY());
+            check("flying only goes down with Shift", y > 100.2 && later == y && down < later - 0.5, y + " " + later + " " + down);
+            on(Fly::toggle);
+            arena();
+            on(() -> ToggleSneak.active = false);
+            game.waitTicks(5);
+            run("summon pig 0.5 100 3.5 {NoAI:1b,Silent:1b,equipment:{saddle:{id:saddle}}}", "ride @p mount @e[type=pig,limit=1]");
+            on(() -> ToggleSneak.active = true);
+            game.waitTicks(20);
+            check("doesn't throw you off what you ride", serverMe(p -> p.isPassenger()) && me(p -> p.isPassenger()), "");
+            run("ride @p dismount");
+            check("and goes on after", sneaking.get(), "");
+            server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).setShiftKeyDown(false));
+            game.waitTicks(15);
+            check("reminds a server that forgot", sneaking.get(), "");
+            on(() -> ToggleSneak.active = false);
+            check("stands up again", !sneaking.get(), "");
         });
         section("hitboxes", () -> {
             arena();

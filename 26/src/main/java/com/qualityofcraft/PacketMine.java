@@ -64,6 +64,11 @@ public final class PacketMine {
         }
     }
 
+    /** Anything started that the server is still working on, or about to be. */
+    static boolean isBusy() {
+        return !queued.isEmpty() || finishing != null;
+    }
+
     public static int size() {
         return queued.size();
     }
@@ -179,6 +184,7 @@ public final class PacketMine {
     }
 
     private static void start(LocalPlayer player, Job job) {
+        if (AntiHunger.active) AntiHunger.sayGround(player);
         job.started = ticks;
         send(player, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, job);
     }

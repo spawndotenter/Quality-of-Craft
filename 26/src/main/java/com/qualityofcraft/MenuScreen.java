@@ -41,20 +41,25 @@ public class MenuScreen extends BaseScreen {
         "AUTO SWING", "CRITICAL",
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
-        "BLOCK ESP", "TRACERS", "ESP"};
+        "BLOCK ESP", "TRACERS", "ESP",
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
-            BLOCK_ESP = 16, TRACERS = 17, ESP = 18;
+            BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22;
+
+    static final int MODULE_COUNT = MODULES.length;
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
 
     private static String version() {
         String version = versionOf("quality_of_craft");
-        return version.endsWith("-pre")
-                ? "Pre-Release " + versionOf("minecraft") + " v" + version.replace("-pre", "") : "v" + version;
+        int pre = version.indexOf("-pre."); // 1.2.0-pre.2 is version 1.2.0, Pre-Release 2
+        return pre < 0 ? "v" + version : "Pre-Release " + version.substring(pre + 5) + " "
+                + versionOf("minecraft") + " v" + version.substring(0, pre);
     }
 
     private static String versionOf(String mod) {
@@ -89,6 +94,15 @@ public class MenuScreen extends BaseScreen {
     private Setting typing; // the number being typed in, or null
     private String typed = "";
     private boolean listening; // waiting for a new keybind
+    private String takenBy; // the module that already has the key picked for the menu
+    // The Profiles tab
+    private static final int PROFILE_Y = 42, PROFILE_ROW = 30;
+    private static float profileScroll;
+    private Profiles.Profile profile; // the one whose page is open, or null
+    private boolean naming, deleting, draggingProfiles;
+    private Profiles.Profile answered; // whose button last did something, what it says now, and since when
+    private String button = "", answer = "";
+    private long answeredAt;
     private float scale = 1, left, top;
 
     public MenuScreen(Screen parent) {
@@ -196,6 +210,10 @@ public class MenuScreen extends BaseScreen {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             int offset = pickMax() == 0 ? 0 : Math.round(pickScroll / pickMax() * (BAR_H - size));
             box(ctx, W - 14, BAR_Y + offset, 3, size, pink());
+        } else if (tab == PROFILES && profile == null) {
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
+            int offset = profileMax() == 0 ? 0 : Math.round(profileScroll / profileMax() * (BAR_H - profileHandle()));
+            box(ctx, W - 14, BAR_Y + offset, 3, profileHandle(), pink());
         } else if (tab == 0 && !settingsOpen) { // scroll bar: dark track, pink handle
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             box(ctx, W - 14, BAR_Y + Math.round(scroll / maxScroll() * (BAR_H - handle())), 3, handle(), pink());
@@ -208,7 +226,8 @@ public class MenuScreen extends BaseScreen {
         } else if (tab == CONFIG) {
             configTab(ctx, mx, my);
         } else if (tab == PROFILES) {
-            centered(ctx, "Nothing here yet", 271, H / 2 - 4, 250, muted());
+            if (profile != null) profilePage(ctx, mx, my);
+            else profilesTab(ctx, mx, my);
         } else if (settingsOpen && picking) {
             picker(ctx, mx, my);
         } else if (settingsOpen) {
@@ -331,7 +350,7 @@ public class MenuScreen extends BaseScreen {
         }
         button(ctx, "<", 124, 16, 18, mx, my);
         textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, ink());
-        button(ctx, "All", 306, 16, 50, mx, my);
+        if (!picked.blocks) button(ctx, "All", 306, 16, 50, mx, my); // every block at once is only a mess
         button(ctx, "None", 362, 16, 56, mx, my);
         box(ctx, 124, 40, 294, 18, pink());
         box(ctx, 125, 41, 292, 16, Shade.FIELD.get());
@@ -369,7 +388,7 @@ public class MenuScreen extends BaseScreen {
         List<Entry> list = found();
         if (inside(mx, my, 124, 16, 18, 18)) {
             openPicker(false);
-        } else if (inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
+        } else if (!picked.blocks && inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
             for (Entry entry : list) picked.set(entry.id, true);
             Config.save();
         } else if (inside(mx, my, 362, 16, 56, 18)) {
@@ -454,6 +473,10 @@ public class MenuScreen extends BaseScreen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
+        if (naming) {
+            if (input.isAllowedChatCharacter() && typed.length() < Profiles.NAME_LENGTH) typed += input.codepointAsString();
+            return true;
+        }
         if (typing != null) {
             String c = input.codepointAsString();
             if (typed.length() < 7 && (c.length() == 1 && Character.isDigit(c.charAt(0))
@@ -510,6 +533,10 @@ public class MenuScreen extends BaseScreen {
             pickScrollTo(pickScroll - vertical * 18);
             return true;
         }
+        if (tab == PROFILES && profile == null) {
+            profileScrollTo(profileScroll - vertical * 18);
+            return true;
+        }
         if (tab == 0 && !settingsOpen) {
             scrollTo(scroll - vertical * 18);
             return true;
@@ -542,19 +569,24 @@ public class MenuScreen extends BaseScreen {
         text(ctx, "Opening animation", 126, 17, 1f, pale());
         if (!Config.openAnimation.equals("instant")) time(ctx, Config.openMs, 12, mx, my);
         animations(ctx, Config.openAnimation, 35, mx, my);
-        text(ctx, "Closing animation", 126, 71, 1f, pale());
-        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 66, mx, my);
-        animations(ctx, Config.closeAnimation, 89, mx, my);
+        text(ctx, "Closing animation", 126, 67, 1f, pale());
+        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 62, mx, my);
+        animations(ctx, Config.closeAnimation, 85, mx, my);
 
-        text(ctx, "Blur the background", 126, 127, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 122, 108, mx, my);
-        textFit(ctx, "No limits on module settings", 126, 209, 1f, 178, pale());
-        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 204, 108, mx, my);
+        text(ctx, "Blur the background", 126, 117, 1f, pale());
+        button(ctx, Config.blur ? "ON" : "OFF", 310, 112, 108, mx, my);
+        textFit(ctx, "No limits on module settings", 126, 191, 1f, 178, pale());
+        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 186, 108, mx, my);
+        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 215, 1f, 178, pale());
+        button(ctx, "", 310, 210, 108, mx, my);
+        if (listening) textFit(ctx, "...", 316, 215, 1f, 96, ink());
+        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 215, 1f, 96, ink());
+        else keyName(ctx, QualityOfCraft.openKey, 316, 215);
         if (!Config.blur) return;
-        text(ctx, "Blur animation", 126, 155, 1f, pale());
-        if (Config.blurFade) time(ctx, Config.blurMs, 150, mx, my);
-        option(ctx, "Instant", optionX(0), 173, !Config.blurFade, mx, my);
-        option(ctx, "Fade in", optionX(1), 173, Config.blurFade, mx, my);
+        text(ctx, "Blur animation", 126, 141, 1f, pale());
+        if (Config.blurFade) time(ctx, Config.blurMs, 136, mx, my);
+        option(ctx, "Instant", optionX(0), 158, !Config.blurFade, mx, my);
+        option(ctx, "Fade in", optionX(1), 158, Config.blurFade, mx, my);
     }
 
     private static int optionX(int i) {
@@ -590,11 +622,13 @@ public class MenuScreen extends BaseScreen {
     }
 
     private void configClick(int mx, int my) {
+        listening = false;
+        takenBy = null;
         for (int i = 0; i < MenuAnimation.NAMES.length; i++) { // picking one shows what it looks like
             if (inside(mx, my, optionX(i), 35, 94, 20)) {
                 Config.openAnimation = MenuAnimation.NAMES[i];
                 animation.open();
-            } else if (inside(mx, my, optionX(i), 89, 94, 20)) {
+            } else if (inside(mx, my, optionX(i), 85, 94, 20)) {
                 Config.closeAnimation = MenuAnimation.NAMES[i];
                 animation.previewClose();
             }
@@ -603,23 +637,174 @@ public class MenuScreen extends BaseScreen {
             Config.openMs = Config.clampTime(Config.openMs + timeStep(mx, my, 12));
         }
         if (!Config.closeAnimation.equals("instant")) {
-            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 66));
+            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 62));
         }
-        if (inside(mx, my, 310, 204, 108, 18)) {
+        if (inside(mx, my, 310, 210, 108, 18)) {
+            listening = true;
+        } else if (inside(mx, my, 310, 186, 108, 18)) {
             Config.noLimits = !Config.noLimits;
             Setting.limitAll(); // turning it off brings everything back in range
-        } else if (inside(mx, my, 310, 122, 108, 18)) {
+        } else if (inside(mx, my, 310, 112, 108, 18)) {
             Config.blur = !Config.blur;
         } else if (Config.blur) {
-            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 150));
-            if (inside(mx, my, optionX(0), 173, 94, 20)) {
+            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 136));
+            if (inside(mx, my, optionX(0), 158, 94, 20)) {
                 Config.blurFade = false;
-            } else if (inside(mx, my, optionX(1), 173, 94, 20)) {
+            } else if (inside(mx, my, optionX(1), 158, 94, 20)) {
                 Config.blurFade = true;
                 animation.openBlur();
             }
         }
         Config.save();
+    }
+
+    private static int profileMax() {
+        return Math.max(0, Profiles.all.size() * PROFILE_ROW - (H - 10 - PROFILE_Y));
+    }
+
+    private static int profileHandle() {
+        int view = H - 10 - PROFILE_Y;
+        return BAR_H * view / (view + profileMax());
+    }
+
+    private static void profileScrollTo(double value) {
+        profileScroll = (float) Math.max(0, Math.min(profileMax(), value));
+    }
+
+    private static void dragProfiles(double my) {
+        int room = BAR_H - profileHandle();
+        if (room > 0) profileScrollTo((my - BAR_Y - profileHandle() / 2.0) / room * profileMax());
+    }
+
+    private static int profileY(int i) {
+        return PROFILE_Y + i * PROFILE_ROW - Math.round(profileScroll);
+    }
+
+    private void profilesTab(GuiGraphicsExtractor ctx, int mx, int my) {
+        textFit(ctx, "PROFILES", 126, 20, 1.25f, 100, ink());
+        textFit(ctx, Profiles.all.size() + " of " + Profiles.MAX, 214, 21, 1f, 60, muted());
+        if (Profiles.all.size() < Profiles.MAX) button(ctx, "+ New profile", 310, 16, 108, mx, my);
+        if (Profiles.all.isEmpty()) {
+            centered(ctx, "No profiles yet", 271, 112, 290, ink());
+            centered(ctx, "A new one keeps your modules as they are now", 271, 128, 290, muted());
+        }
+        clip(ctx, PROFILE_Y, H - 10);
+        int hoverY = my >= PROFILE_Y && my < H - 10 ? my : -1000;
+        for (int i = 0; i < Profiles.all.size(); i++) {
+            int y = profileY(i);
+            if (y + PROFILE_ROW <= PROFILE_Y || y >= H - 10) continue;
+            Profiles.Profile row = Profiles.all.get(i);
+            box(ctx, 124, y, 294, 26, (inside(mx, hoverY, 124, y, 294, 26) ? Shade.ROW_HOVER : Shade.ROW).get());
+            textFit(ctx, row.name, 131, y + 4, 1f, 154, ink());
+            textFit(ctx, row.summary(), 131, y + 16, 0.7f, 154, muted());
+            button(ctx, label(row, "Save"), 290, y + 4, 48, mx, hoverY);
+            button(ctx, label(row, "Load"), 342, y + 4, 48, mx, hoverY);
+            box(ctx, 395, y + 4, 17, 17, inside(mx, hoverY, 395, y + 4, 17, 17) ? pink() : Shade.GROOVE.get());
+            icon(ctx, GEAR, 399, y + 8, ink());
+        }
+        ctx.disableScissor();
+    }
+
+    /** One profile's name and what it keeps. */
+    private void profilePage(GuiGraphicsExtractor ctx, int mx, int my) {
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, "PROFILE SETTINGS", 150, 20, 1.25f, 268, ink());
+        text(ctx, "Name", 126, 49, 1f, ink());
+        box(ctx, 190, 44, 228, 18, naming ? chosen() : pink());
+        box(ctx, 191, 45, 226, 16, Shade.FIELD.get());
+        if (naming && typed.isEmpty()) textFit(ctx, "Type a name", 196, 49, 1f, 216, muted());
+        else textFit(ctx, naming ? typed + "_" : profile.name, 196, 49, 1f, 216, ink());
+
+        text(ctx, "What this profile keeps", 126, 74, 1f, pale());
+        for (Profiles.Part part : Profiles.Part.values()) {
+            int y = partY(part);
+            textFit(ctx, part == Profiles.Part.MODULES ? "Modules and their settings" : part.label, 126, y + 5, 1f, 178, ink());
+            button(ctx, profile.parts.contains(part) ? "ON" : "OFF", 310, y, 108, mx, my);
+        }
+        button(ctx, label(profile, "Save"), optionX(0), 192, 94, mx, my);
+        button(ctx, label(profile, "Load"), optionX(1), 192, 94, mx, my);
+        button(ctx, deleting ? "Sure?" : "Delete", optionX(2), 192, 94, mx, my);
+        textFit(ctx, "Save updates the profile to how things are now.", 126, 220, 1f, 290, muted());
+    }
+
+    private static int partY(Profiles.Part part) {
+        return 90 + part.ordinal() * 23;
+    }
+
+    /** Says for a moment that a button worked. */
+    private String label(Profiles.Profile of, String name) {
+        boolean recent = of == answered && name.equals(button) && System.nanoTime() - answeredAt < 1_500_000_000L;
+        return recent ? answer : name;
+    }
+
+    private void useProfile(Profiles.Profile of, String name) {
+        if (name.equals("Save")) {
+            answer = Profiles.save(of) ? "Saved" : "Failed";
+        } else {
+            Profiles.load(of);
+            answer = "Loaded";
+        }
+        answered = of;
+        button = name;
+        answeredAt = System.nanoTime();
+    }
+
+    private void openProfile(Profiles.Profile of) {
+        profile = of;
+        naming = deleting = false;
+    }
+
+    private void profilesClick(int mx, int my) {
+        if (inside(mx, my, 310, 16, 108, 18)) {
+            Profiles.Profile made = Profiles.create();
+            if (made == null) return;
+            profileScrollTo(profileMax());
+            openProfile(made);
+            naming = true; // ready to be named
+            typed = "";
+        } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
+            draggingProfiles = true;
+            dragProfiles(my);
+        } else if (my >= PROFILE_Y && my < H - 10) {
+            for (int i = 0; i < Profiles.all.size(); i++) {
+                int y = profileY(i);
+                if (!inside(mx, my, 124, y, 294, 26)) continue;
+                Profiles.Profile row = Profiles.all.get(i);
+                if (inside(mx, my, 290, y + 4, 48, 18)) useProfile(row, "Save");
+                else if (inside(mx, my, 342, y + 4, 48, 18)) useProfile(row, "Load");
+                else openProfile(row);
+                return;
+            }
+        }
+    }
+
+    private void profileClick(int mx, int my) {
+        boolean sure = deleting;
+        deleting = false;
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            openProfile(null);
+        } else if (inside(mx, my, 190, 44, 228, 18)) {
+            naming = true;
+            typed = profile.name;
+        } else if (inside(mx, my, optionX(0), 192, 94, 18)) {
+            useProfile(profile, "Save");
+        } else if (inside(mx, my, optionX(1), 192, 94, 18)) {
+            useProfile(profile, "Load");
+        } else if (inside(mx, my, optionX(2), 192, 94, 18)) {
+            if (sure) {
+                Profiles.delete(profile);
+                openProfile(null);
+                profileScrollTo(profileScroll);
+            } else {
+                deleting = true;
+            }
+        } else {
+            for (Profiles.Part part : Profiles.Part.values()) {
+                if (inside(mx, my, 310, partY(part), 108, 18)) {
+                    Profiles.setPart(profile, part, !profile.parts.contains(part));
+                }
+            }
+        }
     }
 
     private void themeTab(GuiGraphicsExtractor ctx, int mx, int my) {
@@ -662,7 +847,7 @@ public class MenuScreen extends BaseScreen {
             box(ctx, x - 2, HUE_Y - 2, 5, 14, chosen());
         }
 
-        textFit(ctx, "Legacy menu", 126, 221, 1f, 70, pale());
+        textFit(ctx, "Dark mode", 126, 221, 1f, 70, pale());
         button(ctx, Config.legacyMenu ? "ON" : "OFF", 200, 216, 60, mx, my);
         button(ctx, "Reset theme", 318, 216, 100, mx, my);
     }
@@ -723,6 +908,11 @@ public class MenuScreen extends BaseScreen {
             dragPick((click.y() - top) / scale);
             return true;
         }
+        if (draggingProfiles) {
+            layout();
+            dragProfiles((click.y() - top) / scale);
+            return true;
+        }
         if (draggingScroll) {
             layout();
             dragScroll((click.y() - top) / scale);
@@ -747,6 +937,10 @@ public class MenuScreen extends BaseScreen {
             draggingPick = false;
             return true;
         }
+        if (draggingProfiles) {
+            draggingProfiles = false;
+            return true;
+        }
         if (draggingScroll) {
             draggingScroll = false;
             return true;
@@ -759,7 +953,7 @@ public class MenuScreen extends BaseScreen {
         return super.mouseReleased(click);
     }
 
-    private static boolean isOn(int module) {
+    static boolean isOn(int module) {
         switch (module) {
             case FREECAM: return Freecam.active || Freecam.waiting;
             case SPEED: return Speed.active;
@@ -779,11 +973,15 @@ public class MenuScreen extends BaseScreen {
             case BLOCK_ESP: return BlockEsp.active;
             case TRACERS: return Tracers.active;
             case ESP: return Esp.active;
+            case LONG_JUMP: return LongJump.active;
+            case JUMP_POWER: return JumpPower.active;
+            case ANTI_HUNGER: return AntiHunger.active;
+            case TOGGLE_SNEAK: return ToggleSneak.active;
             default: return Fly.active;
         }
     }
 
-    private static void toggle(int module) {
+    static void toggle(int module) {
         switch (module) {
             case FREECAM: Freecam.toggle(); break;
             case SPEED: Speed.toggle(); break;
@@ -803,11 +1001,15 @@ public class MenuScreen extends BaseScreen {
             case BLOCK_ESP: BlockEsp.toggle(); break;
             case TRACERS: Tracers.toggle(); break;
             case ESP: Esp.toggle(); break;
+            case LONG_JUMP: LongJump.toggle(); break;
+            case JUMP_POWER: JumpPower.toggle(); break;
+            case ANTI_HUNGER: AntiHunger.toggle(); break;
+            case TOGGLE_SNEAK: ToggleSneak.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
 
-    private static KeyMapping moduleKey(int module) {
+    static KeyMapping moduleKey(int module) {
         switch (module) {
             case FREECAM: return QualityOfCraft.freecamKey;
             case SPEED: return QualityOfCraft.speedKey;
@@ -827,6 +1029,10 @@ public class MenuScreen extends BaseScreen {
             case BLOCK_ESP: return QualityOfCraft.blockEspKey;
             case TRACERS: return QualityOfCraft.tracersKey;
             case ESP: return QualityOfCraft.espKey;
+            case LONG_JUMP: return QualityOfCraft.longJumpKey;
+            case JUMP_POWER: return QualityOfCraft.jumpPowerKey;
+            case ANTI_HUNGER: return QualityOfCraft.antiHungerKey;
+            case TOGGLE_SNEAK: return QualityOfCraft.toggleSneakKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -906,6 +1112,22 @@ public class MenuScreen extends BaseScreen {
             description(ctx, "Highlights the hitboxes of the entities",
                     "you pick through walls, each in its own", "color.");
             pickRow(ctx, "Entities", ESP_PICKS, 92, mx, my);
+        } else if (module == LONG_JUMP) {
+            description(ctx, "Jump this many times farther than normal.",
+                    "Servers allow about 10 blocks a tick, so", "very long jumps come out shorter there.");
+        } else if (module == JUMP_POWER) {
+            description(ctx, "Jump this many times higher than normal.",
+                    "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
+        } else if (module == TOGGLE_SNEAK) {
+            description(ctx, "Always sneak, even in menus and Freecam.",
+                    "Flying and swimming stay normal, and it", "pauses while you ride something.");
+        } else if (module == ANTI_HUNGER) {
+            description(ctx, "Lose hunger slower by not telling the",
+                    "server about these. Healing, fighting", "and mining still make you hungry.");
+            textFit(ctx, "Hide sprinting", 126, 97, 1f, 150, ink());
+            button(ctx, Config.hungerSprint ? "ON" : "OFF", 290, 92, 108, mx, my);
+            textFit(ctx, "Hide touching ground", 126, 121, 1f, 150, ink());
+            button(ctx, Config.hungerGround ? "ON" : "OFF", 290, 116, 108, mx, my);
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -933,9 +1155,13 @@ public class MenuScreen extends BaseScreen {
             textFit(ctx, "Press a key...", 296, ky + 5, 1f, 98, ink());
             textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
         } else {
-            Component key = Theme.apply(moduleKey(module).getTranslatedKeyMessage().copy(), Config.font);
-            ctx.text(font, key, 296, ky + 5, faded(ink()), Config.legacyMenu);
+            keyName(ctx, moduleKey(module), 296, ky + 5);
         }
+    }
+
+    private void keyName(GuiGraphicsExtractor ctx, KeyMapping key, int x, int y) {
+        Component name = Theme.apply(key.getTranslatedKeyMessage().copy(), Config.font);
+        ctx.text(font, name, x, y, faded(ink()), Config.legacyMenu);
     }
 
     private void description(GuiGraphicsExtractor ctx, String a, String b, String c) {
@@ -956,6 +1182,8 @@ public class MenuScreen extends BaseScreen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
+            case LONG_JUMP: return new Setting[] {Setting.LONG_JUMP};
+            case JUMP_POWER: return new Setting[] {Setting.JUMP_POWER};
             case AUTO_TOTEM: return Config.totemStrict ? new Setting[] {Setting.TOTEM_DELAY}
                     : new Setting[] {Setting.TOTEM_DELAY, Setting.TOTEM_HEALTH};
             default: return new Setting[0];
@@ -982,8 +1210,12 @@ public class MenuScreen extends BaseScreen {
         Config.save();
     }
 
-    /** Uses the number being typed, if there is one. */
+    /** Uses the number or name being typed, if there is one. */
     private void finishTyping() {
+        if (naming) {
+            naming = false;
+            Profiles.rename(profile, typed);
+        }
         Setting setting = typing;
         typing = null;
         if (setting == null) return;
@@ -1032,9 +1264,15 @@ public class MenuScreen extends BaseScreen {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
             if (XRay.active) XRay.rebuild();
+        } else if (module == ANTI_HUNGER && inside(mx, my, 290, 92, 108, 18)) {
+            Config.hungerSprint = !Config.hungerSprint;
+            Config.save();
+        } else if (module == ANTI_HUNGER && inside(mx, my, 290, 116, 108, 18)) {
+            Config.hungerGround = !Config.hungerGround;
+            Config.save();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
             pick(HITBOX_PICKS);
-        } else if (module >= BLOCK_ESP && inside(mx, my, 290, 92, 108, 18)) {
+        } else if (module >= BLOCK_ESP && module <= ESP && inside(mx, my, 290, 92, 108, 18)) {
             pick(module == BLOCK_ESP ? BLOCK_PICKS : module == TRACERS ? TRACER_PICKS : ESP_PICKS);
         } else if (module == KILL_AURA && inside(mx, my, 290, 116, 108, 18)) {
             pick(AURA_FIRST);
@@ -1066,9 +1304,18 @@ public class MenuScreen extends BaseScreen {
 
     private void bind(KeyEvent key) {
         listening = false;
-        if (QualityOfCraft.openKey.matches(key)) return; // keep the menu key free
-        moduleKey(module).setKey(
-                key.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(key));
+        KeyMapping binding = tab == CONFIG ? QualityOfCraft.openKey : moduleKey(module);
+        if (tab == CONFIG) {
+            if (key.key() == InputConstants.KEY_ESCAPE) return; // Esc: the menu always needs a key
+            for (int i = 0; i < MODULE_COUNT; i++) {
+                if (!moduleKey(i).matches(key)) continue;
+                takenBy = MODULES[i];
+                return;
+            }
+        } else if (QualityOfCraft.openKey.matches(key)) {
+            return; // keep the menu key free
+        }
+        binding.setKey(key.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(key)); // Esc removes it
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
     }
@@ -1089,6 +1336,8 @@ public class MenuScreen extends BaseScreen {
                 } else if (settingsOpen) {
                     settingsOpen = false;
                     listening = false;
+                } else if (tab == PROFILES && profile != null) {
+                    openProfile(null);
                 } else {
                     onClose();
                 }
@@ -1100,13 +1349,20 @@ public class MenuScreen extends BaseScreen {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
                     openPicker(false);
+                    openProfile(null);
                     settingsOpen = false;
                     listening = false;
+                    takenBy = null;
                     return true;
                 }
             }
             if (tab == CONFIG) {
                 configClick(mx, my);
+                return true;
+            }
+            if (tab == PROFILES) {
+                if (profile != null) profileClick(mx, my);
+                else profilesClick(mx, my);
                 return true;
             }
             if (tab == THEME) {
@@ -1145,6 +1401,16 @@ public class MenuScreen extends BaseScreen {
         animation.endPreview();
         if (listening) {
             bind(key);
+            return true;
+        }
+        if (naming) {
+            if (key.key() == InputConstants.KEY_RETURN || key.key() == InputConstants.KEY_NUMPADENTER) finishTyping(); // either Enter key
+            if (key.key() == InputConstants.KEY_ESCAPE) naming = false; // Esc
+            if (key.key() == InputConstants.KEY_BACKSPACE && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
+            return true;
+        }
+        if (tab == PROFILES && profile != null && key.key() == InputConstants.KEY_ESCAPE) { // Esc goes back to the list
+            openProfile(null);
             return true;
         }
         if (typing != null) {

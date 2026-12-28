@@ -60,7 +60,7 @@ public final class Fly {
                 player.setDeltaMovement(v.x, player.onGround() ? 0.3 : 0, v.z);
                 abilities.flying = true;
                 if (Config.flyLegacy) player.onUpdateAbilities();
-            } else if (!abilities.flying && !(player.onGround() && player.isShiftKeyDown())) {
+            } else if (!abilities.flying && !(player.onGround() && ToggleSneak.byHand(player))) {
                 // Landing normally ends flight, so start it again unless you're sneaking on the ground
                 abilities.flying = true;
                 if (Config.flyLegacy) player.onUpdateAbilities();

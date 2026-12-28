@@ -35,6 +35,10 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyMapping blockEspKey;
     public static KeyMapping tracersKey;
     public static KeyMapping espKey;
+    public static KeyMapping longJumpKey;
+    public static KeyMapping jumpPowerKey;
+    public static KeyMapping antiHungerKey;
+    public static KeyMapping toggleSneakKey;
 
     @Override
     public void onInitializeClient() {
@@ -81,7 +85,16 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyMapping("key.quality_of_craft.tracers", none, category));
         espKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.esp", none, category));
+        longJumpKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.long_jump", none, category));
+        jumpPowerKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.jump_power", none, category));
+        antiHungerKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.anti_hunger", none, category));
+        toggleSneakKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.toggle_sneak", none, category));
         Config.load();
+        Profiles.find();
         XRay.register();
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
         // Round button in the top right of the title screen and pause menu
@@ -94,6 +107,8 @@ public class QualityOfCraft implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Freecam.tick(client);
             Fly.tick(client);
+            LongJump.tick(client);
+            AntiHunger.tick(client);
             AirJump.tick(client);
             PacketMine.tick(client);
             AutoTotem.tick(client);
@@ -115,6 +130,10 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, blockEspKey, "Block ESP", BlockEsp::toggle, () -> BlockEsp.active);
             onKey(client, tracersKey, "Tracers", Tracers::toggle, () -> Tracers.active);
             onKey(client, espKey, "ESP", Esp::toggle, () -> Esp.active);
+            onKey(client, longJumpKey, "Long Jump", LongJump::toggle, () -> LongJump.active);
+            onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
+            onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
+            onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);
