@@ -96,11 +96,14 @@ public final class Spectate {
         target = others.get(index < 0 ? 0 : Math.floorMod(index + direction, others.size()));
     }
 
-    /** Q and E usually drop your item and open your inventory. Runs before the game gets to that. */
+    /** Q and E usually drop your item and open your inventory. Runs before the game gets to that, or to whatever else shares them. */
     public static void beforeKeys(MinecraftClient client) {
         if (!active) return;
         presses(client.options.dropKey);
-        presses(client.options.inventoryKey);
+        KeyBinding previous = QualityOfCraft.spectatePreviousKey, next = QualityOfCraft.spectateNextKey;
+        for (KeyBinding key : client.options.allKeys) {
+            if (key != previous && key != next && !key.isUnbound() && (key.equals(previous) || key.equals(next))) presses(key);
+        }
     }
 
     private static int presses(KeyBinding key) {

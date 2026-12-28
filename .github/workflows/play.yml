@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: # the test tool can hang on some machines, so any one copy passing will do
-        copy: [1, 2, 3]
+        copy: [1, 2, 3, 4, 5]
         sodium: ['']
         mc: ['1.21.11'] # add '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1' to play those too
         include:

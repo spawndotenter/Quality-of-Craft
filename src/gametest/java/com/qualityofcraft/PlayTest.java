@@ -1194,6 +1194,20 @@ public class PlayTest implements FabricClientGameTest {
                 game.takeScreenshot("settings-spectate");
                 check("the damage setting", game.computeOnClient(mc -> !Config.spectateStop), "");
                 clickMenu(344, 101);
+                clickMenu(344, 149);
+                game.takeScreenshot("spectate-listening");
+                input.pressKey(GLFW.GLFW_KEY_F); // swaps hands
+                clickMenu(344, 125);
+                input.pressKey(GLFW.GLFW_KEY_G); // Speed's
+                game.waitTicks(1);
+                game.takeScreenshot("spectate-keys");
+                check("picking its keys", game.computeOnClient(mc -> QualityOfCraft.spectatePreviousKey.getBoundKeyTranslationKey()
+                        + QualityOfCraft.spectateNextKey.getBoundKeyTranslationKey()).equals("key.keyboard.gkey.keyboard.f"), "");
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.q"));
+                    QualityOfCraft.spectateNextKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.e"));
+                    net.minecraft.client.option.KeyBinding.updateKeysByCode();
+                });
                 input.pressKey(ESC);
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -1261,6 +1275,26 @@ public class PlayTest implements FabricClientGameTest {
             check("Q and E switch players", alice.equals("0.5 6.5 180") && bob.equals("8.5 0.5 90") && around.equals(alice) && back.equals(bob)
                     && shut && held.equals("minecraft:iron_sword"), alice + " / " + bob + " / " + around + " / " + back + " / " + shut + " " + held);
             check("says which one it is", first.equals("Alice (1/2)") && second.equals("bob (2/2)"), first + ", " + second);
+            if (!dedicated) { // the keys picked in the menu
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.g"));
+                    QualityOfCraft.spectateNextKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.f"));
+                    net.minecraft.client.option.KeyBinding.updateKeysByCode();
+                });
+                input.pressKey(GLFW.GLFW_KEY_F);
+                game.waitTicks(3);
+                String f = camera.get();
+                input.pressKey(GLFW.GLFW_KEY_G);
+                game.waitTicks(3);
+                String g = camera.get();
+                check("other keys work, and only for this", f.equals(alice) && g.equals(bob) && !game.computeOnClient(mc -> Speed.active)
+                        && serverMe(p -> p.getOffHandStack().isEmpty()), f + " / " + g);
+                on(() -> {
+                    QualityOfCraft.spectatePreviousKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.q"));
+                    QualityOfCraft.spectateNextKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.e"));
+                    net.minecraft.client.option.KeyBinding.updateKeysByCode();
+                });
+            }
             game.runOnClient(mc -> mc.player.changeLookDirection(200, 0));
             game.waitTicks(2);
             String still = camera.get();
