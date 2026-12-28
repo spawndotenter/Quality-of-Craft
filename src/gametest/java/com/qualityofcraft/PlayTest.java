@@ -1190,7 +1190,10 @@ public class PlayTest implements FabricClientGameTest {
                 game.waitTicks(2);
                 game.takeScreenshot("spectate-nobody");
                 openSettings(23);
+                clickMenu(344, 101);
                 game.takeScreenshot("settings-spectate");
+                check("the damage setting", game.computeOnClient(mc -> !Config.spectateStop), "");
+                clickMenu(344, 101);
                 input.pressKey(ESC);
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -1282,6 +1285,13 @@ public class PlayTest implements FabricClientGameTest {
             if (!dedicated) game.takeScreenshot("spectate-done");
             on(Spectate::toggle);
             game.waitTicks(3);
+            on(() -> Config.spectateStop = false);
+            run("damage @a[limit=1] 1");
+            game.waitTicks(3);
+            boolean stays = game.computeOnClient(mc -> Spectate.active);
+            on(() -> Config.spectateStop = true);
+            game.waitTicks(15);
+            check("can keep going when hurt", stays && game.computeOnClient(mc -> Spectate.active), stays);
             run("damage @a[limit=1] 1");
             game.waitTicks(3);
             check("stops when you take damage", game.computeOnClient(mc -> !Spectate.active && Toast.isSaying()

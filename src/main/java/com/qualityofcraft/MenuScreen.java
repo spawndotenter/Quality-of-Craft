@@ -1121,7 +1121,9 @@ public class MenuScreen extends Screen {
             description(ctx, "See what the players around you see.",
                     QualityOfCraft.spectatePreviousKey.getBoundKeyLocalizedText().getString() + " and "
                             + QualityOfCraft.spectateNextKey.getBoundKeyLocalizedText().getString()
-                            + " switch players, F5 looks around them.", "Stops as soon as you take damage.");
+                            + " switch players, F5 looks around them.", "");
+            textFit(ctx, "Stop if you take damage", 126, 97, 1f, 158, ink());
+            button(ctx, Config.spectateStop ? "ON" : "OFF", 290, 92, 108, mx, my);
         } else if (module == TOGGLE_SNEAK) {
             description(ctx, "Always sneak, even in menus and Freecam.",
                     "Flying and swimming stay normal, and it", "pauses while you ride something.");
@@ -1268,6 +1270,9 @@ public class MenuScreen extends Screen {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
             if (XRay.active) XRay.rebuild();
+        } else if (module == SPECTATE && inside(mx, my, 290, 92, 108, 18)) {
+            Config.spectateStop = !Config.spectateStop;
+            Config.save();
         } else if (module == ANTI_HUNGER && inside(mx, my, 290, 92, 108, 18)) {
             Config.hungerSprint = !Config.hungerSprint;
             Config.save();

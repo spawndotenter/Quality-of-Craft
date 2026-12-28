@@ -119,7 +119,7 @@ public final class Spectate {
         boolean hurt = owner.getHealth() < lastHealth || owner.hurtTime > lastHurt;
         lastHealth = owner.getHealth();
         lastHurt = owner.hurtTime;
-        if (hurt) { // you're needed
+        if (hurt && Config.spectateStop) { // you're needed
             disable();
             Toast.say("You took damage");
             return;
