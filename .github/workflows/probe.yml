@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { mc: ['1.21.11', '26.1', '26.2', '26.3', '26.4.1'] }
+      matrix: { mc: ['26.2', '26.3', '26.4.1'] }
     name: signatures (${{ matrix.mc }})
     steps:
       - uses: actions/checkout@v4
@@ -33,13 +33,6 @@ jobs:
           show() { echo "@@@CODE $1#$2"; for f in $(find1 "$1" 1); do javap -p -c -cp "$CP" "${f//\//.}" | awk -v m="$2" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | grep -E "^  [a-z]|invoke|getstatic|getfield|if" | sed -E 's/^ +//; s/#[0-9]+,? *[0-9]* *//' | cut -c1-230 | head -${3:-60}; done; }
           P=(-p -c -cp "$CP")
           one() { c=$(grep -E "$1" all.txt | head -1); [ -n "$c" ] && { echo "@@@CODE $c#$2"; javap "${P[@]}" "${c//\//.}" | awk -v m="$2" '$0 ~ m && /;$/ && !/^ +[0-9]+:/{p=1} p{print} p&&/^$/{p=0}' | sed -E 's/^ +//; s/#[0-9]+, *[0-9]* *//; s/#[0-9]+ *//' | cut -c1-230 | head -${3:-200}; }; }
-          ER='^net/minecraft/client/(render|renderer)/entity/EntityRenderer$'
-          one "$ER" ' shouldRender\\(' 90
-          one "$ER" ' (updateRenderState|extractRenderState)\\(' 260 | grep -iE "CODE|outline|glow|hasOutline|teamcolor|opaque|fullAlpha|^public|invisible"
-          one '^net/minecraft/client/(MinecraftClient|Minecraft)$' ' (hasOutline|shouldEntityAppearGlowing)\\(' 60
-          for C in WorldRenderer LevelRenderer LevelExtractor; do one "/$C\$" ' (fillEntityRenderStates|extractVisibleEntities)\\(' 150; one "/$C\$" ' (canDrawEntityOutlines|shouldShowEntityOutlines|isRenderingReady|isSectionCompiled|isSectionCompiledAndVisible|drawEntityOutlinesFramebuffer|doEntityOutline)\\(' 60; done
-          mkdir -p x; tr ':' '\n' < cp.txt | grep '\.jar$' | while read j; do unzip -qo "$j" 'net/minecraft/client/*' -d x 2>/dev/null; done
-          for c in $(cd x; grep -rlE "hasOutline|shouldEntityAppearGlowing|haveGlowingEntities|getTeamColorValue|getTeamColor|shouldShowEntityOutlines|canDrawEntityOutlines|appearsGlowing" . | sed 's/^..//; s/.class$//' | sort -u); do javap "${P[@]}" "${c//\//.}" 2>/dev/null | awk -v c="$c" '/^  [a-z].*;$/{m=$0} /(hasOutline|shouldEntityAppearGlowing|haveGlowingEntities|getTeamColorValue|getTeamColor:|shouldShowEntityOutlines|canDrawEntityOutlines|appearsGlowing)/{print "@@@U " c " |" m " |" $0}'; done | cut -c1-330 | head -50
-          for c in $(cd x; grep -rlE "shouldRender" . | grep -i "/entity/" | sed 's/^..//; s/.class$//' | sort -u); do javap -p -cp "$CP" "${c//\//.}" 2>/dev/null | grep -E " shouldRender\\(" | sed "s#^#@@@S $c #"; done | cut -c1-220
-          for c in $(grep -E "^net/minecraft/(entity|world/entity)/[A-Za-z]*$" all.txt); do :; done
-          one '^net/minecraft/(entity|world/entity)/Entity$' ' (shouldRender|shouldRenderAtSqrDistance|getTeamColorValue|getTeamColor)\\(' 60
+          one '^net/minecraft/client/renderer/extract/LevelExtractor$' ' (isEntityVisible|isSectionCompiled[A-Za-z]*|isSection[A-Za-z]*)\\(' 120
+          one '^net/minecraft/client/renderer/entity/EntityRenderDispatcher$' ' shouldRender\\(' 40
+          for c in $(grep -E '^net/minecraft/client/(gui/screens/inventory/InventoryScreen|gui/render/pip/GuiEntityRenderer|gui/screens/ConfirmLinkScreen)$' all.txt); do javap "${P[@]}" "${c//\//.}" | grep -iE "outline|glow" | sed 's/^/@@@U /'; done
