@@ -12,7 +12,6 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +32,7 @@ final class Updates {
             + "(?:(?<![a-z0-9])v|version|quality-of-craft-)(?:<[^>]*>|[:\\s]){0,6}v?(\\d{1,4})\\.(\\d{1,4})(?:\\.(\\d{1,4}))?(-pre)?");
 
     static volatile boolean available;
-    static Consumer<URI> browser = page -> Util.getPlatform().openUri(page);
+    static Consumer<URI> browser = Browser::open;
 
     private Updates() {}
 

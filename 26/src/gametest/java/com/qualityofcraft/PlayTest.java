@@ -582,7 +582,7 @@ public class PlayTest implements FabricClientGameTest {
                 });
                 game.waitTicks(3);
                 if (i == 0 && !dedicated) game.takeScreenshot("click-aim");
-                input.pressMouse(i == 1 ? GLFW.GLFW_MOUSE_BUTTON_RIGHT : LEFT);
+                input.pressMouse(i == 1 ? InputConstants.MOUSE_BUTTON_RIGHT : LEFT);
                 game.waitTicks(3);
                 String now = game.computeOnClient(mc -> Spectate.active ? Spectate.label() : Freecam.active ? "freecam" : "nothing");
                 got.append(now).append(' ');
