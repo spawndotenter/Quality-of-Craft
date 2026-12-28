@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Looks once, when the game starts, whether there's a newer version than this one. It only ever asks the mod's two
- * official places, and never downloads anything: the menu gets a link to the page.
+ * official places, and never downloads anything: the title screen gets a link to the page.
  */
 final class Updates {
     static final URI PAGE = URI.create("https://spawndotenter.men/QoC");

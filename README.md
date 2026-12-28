@@ -1,6 +1,6 @@
 # Quality of Craft (Fabric)
 
-Pre-Release 3 1.21.11 v1.3.1. The versions for Minecraft 26.1 to 26.4.1 are at 1.2.1.
+Pre-Release 3 1.21.11 v1.3.2. The versions for Minecraft 26.1 to 26.4.1 are at 1.2.1.
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.

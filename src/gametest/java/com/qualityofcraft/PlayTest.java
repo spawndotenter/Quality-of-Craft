@@ -180,35 +180,7 @@ public class PlayTest implements FabricClientGameTest {
                 Updates.check("1.2.0"); // as if this were an old one, asking the real places
                 for (int i = 0; i < 40 && !Updates.available; i++) game.waitTicks(20);
                 check("an old version hears about the new one", Updates.available, "");
-                String[] opened = {""};
-                var usual = Updates.browser;
-                on(() -> {
-                    Updates.available = false;
-                    Updates.browser = uri -> opened[0] += uri;
-                });
-                input.pressKey(MENU);
-                game.waitTicks(2);
-                double scale = game.computeOnClient(mc -> (double) mc.getWindow().getScaleFactor());
-                int bottom = game.computeOnClient(mc -> mc.getWindow().getScaledHeight());
-                input.setCursorPos(40 * scale, (bottom - 18) * scale);
-                input.pressMouse(LEFT);
-                String before = opened[0];
-                on(() -> Updates.available = true);
-                game.waitTicks(2);
-                game.takeScreenshot("new-version");
-                on(() -> Config.legacyMenu = true);
-                game.waitTicks(1);
-                game.takeScreenshot("new-version-dark");
-                on(() -> Config.legacyMenu = false);
-                input.pressMouse(LEFT);
-                game.waitTicks(1);
-                check("clicking it opens the page", before.isEmpty() && opened[0].equals("https://spawndotenter.men/QoC"), opened[0]);
-                on(() -> {
-                    Updates.available = false;
-                    Updates.browser = usual;
-                });
-                input.pressKey(MENU);
-                game.waitTicks(2);
+                on(() -> Updates.available = false);
             });
             section("menu key", () -> {
                 input.pressKey(MENU);
@@ -386,6 +358,28 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(40);
         int width = game.computeOnClient(mc -> mc.getWindow().getScaledWidth());
         game.takeScreenshot("title");
+        String[] opened = {""};
+        var usual = Updates.browser;
+        on(() -> {
+            Updates.available = false;
+            Updates.browser = page -> opened[0] += page;
+        });
+        game.waitTicks(2);
+        clickGui(width - 80, 20);
+        String before = opened[0];
+        on(() -> Updates.available = true);
+        game.waitTicks(2);
+        game.takeScreenshot("title-news");
+        clickGui(width - 80, 20);
+        check("the new version link opens the page", before.isEmpty() && opened[0].equals("https://spawndotenter.men/QoC"), before + " " + opened[0]);
+        on(() -> Config.legacyMenu = true);
+        game.waitTicks(2);
+        game.takeScreenshot("title-news-dark");
+        on(() -> {
+            Config.legacyMenu = false;
+            Updates.available = false;
+            Updates.browser = usual;
+        });
         clickGui(width - 20, 20);
         check("round button opens the menu", game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen),
                 String.valueOf((Object) game.computeOnClient(mc -> String.valueOf(mc.currentScreen))));

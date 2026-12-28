@@ -123,11 +123,16 @@ public class QualityOfCraft implements ClientModInitializer {
             list.render(ctx, tickCounter);
             ctx.getMatrices().popMatrix();
         });
-        // Round button in the top right of the title screen and pause menu
+        // Round button in the top right of the title screen and pause menu, and next to it whether there's a new version
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen || screen instanceof GameMenuScreen) {
                 Screens.getButtons(screen).add(
                         new MenuButton(screen, width - MenuButton.SIZE - 8, 8));
+            }
+            if (screen instanceof TitleScreen) {
+                NewsButton news = new NewsButton(width - MenuButton.SIZE - 16, 9);
+                Screens.getButtons(screen).add(news);
+                ScreenEvents.afterTick(screen).register(open -> news.update());
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

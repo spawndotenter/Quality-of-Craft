@@ -54,18 +54,12 @@ public class MenuScreen extends Screen {
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
-    private static final String NEWS = "New version available";
 
     private static String version() {
         String version = versionOf("quality_of_craft");
         int pre = version.indexOf("-pre."); // 1.2.0-pre.2 is version 1.2.0, Pre-Release 2
         return pre < 0 ? "v" + version : "Pre-Release " + version.substring(pre + 5) + " "
                 + versionOf("minecraft") + " v" + version.substring(0, pre);
-    }
-
-    /** Whether that's where the mouse is. */
-    private boolean onNews(double x, double y) {
-        return Updates.available && x >= 3 && x < 15 + textRenderer.getWidth(Theme.text(NEWS)) && y >= height - 30 && y < height - 13;
     }
 
     static String versionOf(String mod) {
@@ -251,14 +245,6 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().popMatrix();
 
         ctx.drawText(textRenderer, Theme.text(VERSION), 5, height - 11, faded(WHITE), true); // bottom left of the screen
-        if (Updates.available) { // in a box, as it can end up on top of the window
-            Text news = Theme.text(NEWS);
-            int blue = faded(Config.legacyMenu ? 0xFF55AAFF : 0xFF1F6FE5), w = textRenderer.getWidth(news);
-            box(ctx, 3, height - 30, w + 12, 17, faded(Shade.ACCENT.get()));
-            box(ctx, 4, height - 29, w + 10, 15, faded(Shade.CONTENT.get() | 0xFF000000));
-            ctx.drawText(textRenderer, news, 9, height - 25, blue, false);
-            if (onNews(mouseX, mouseY)) ctx.fill(9, height - 17, 9 + w, height - 16, blue);
-        }
 
         // Back arrow, top left of the screen
         for (int i = 0; i < 12; i++) {
@@ -1362,10 +1348,6 @@ public class MenuScreen extends Screen {
         if (click.button() == 0) {
             layout();
             double sx = click.x(), sy = click.y();
-            if (onNews(sx, sy)) {
-                Updates.browser.accept(Updates.PAGE);
-                return true;
-            }
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
                 if (settingsOpen && picking && coloring != null) {
                     coloring = null;
