@@ -1204,6 +1204,19 @@ public class PlayTest implements FabricClientGameTest {
                     fake.refreshPositionAndAngles(i == 0 ? 0.5 : 8.5, 100, i == 0 ? 6.5 : 0.5, i == 0 ? 180 : 90, 10);
                     fake.setHeadYaw(fake.getYaw());
                     fake.lastHeadYaw = fake.getYaw();
+                    if (i == 0) {
+                        fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new net.minecraft.item.ItemStack(net.minecraft.item.Items.DIAMOND_AXE));
+                        fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, new net.minecraft.item.ItemStack(net.minecraft.item.Items.SHIELD));
+                        fake.equipStack(net.minecraft.entity.EquipmentSlot.HEAD, new net.minecraft.item.ItemStack(net.minecraft.item.Items.IRON_HELMET));
+                        var chest = new net.minecraft.item.ItemStack(net.minecraft.item.Items.DIAMOND_CHESTPLATE);
+                        chest.setDamage(300);
+                        fake.equipStack(net.minecraft.entity.EquipmentSlot.CHEST, chest);
+                        fake.equipStack(net.minecraft.entity.EquipmentSlot.FEET, new net.minecraft.item.ItemStack(net.minecraft.item.Items.GOLDEN_BOOTS));
+                        fake.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.ARMOR).setBaseValue(11);
+                        fake.setHealth(7);
+                    } else {
+                        fake.setHealth(14);
+                    }
                     mc.world.addEntity(fake);
                 }
             });
@@ -1217,11 +1230,13 @@ public class PlayTest implements FabricClientGameTest {
             on(Spectate::toggle);
             game.waitTicks(5);
             String alice = camera.get();
+            game.waitTicks(10); // until the hands are up
             if (!dedicated) game.takeScreenshot("spectate-alice");
             input.pressKey(GLFW.GLFW_KEY_E);
             game.waitTicks(3);
             String bob = camera.get();
             boolean shut = game.computeOnClient(mc -> mc.currentScreen == null);
+            game.waitTicks(10);
             if (!dedicated) game.takeScreenshot("spectate-bob");
             input.pressKey(GLFW.GLFW_KEY_E);
             game.waitTicks(3);
@@ -1253,6 +1268,14 @@ public class PlayTest implements FabricClientGameTest {
             on(Freecam::toggle);
             boolean swapped = game.computeOnClient(mc -> !Spectate.active && Freecam.active);
             on(Freecam::toggle);
+            if (!dedicated) game.takeScreenshot("spectate-done");
+            on(Spectate::toggle);
+            game.waitTicks(3);
+            run("damage @a[limit=1] 1");
+            game.waitTicks(3);
+            check("stops when you take damage", game.computeOnClient(mc -> !Spectate.active && Toast.isSaying()
+                    && mc.options.getPerspective().isFirstPerson()), "");
+            game.waitTicks(15);
             on(Spectate::toggle);
             game.waitTicks(2);
             game.runOnClient(mc -> mc.world.removeEntity(1_000_000, net.minecraft.entity.Entity.RemovalReason.DISCARDED));

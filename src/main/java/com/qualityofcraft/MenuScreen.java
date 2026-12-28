@@ -1121,7 +1121,7 @@ public class MenuScreen extends Screen {
             description(ctx, "See what the players around you see.",
                     QualityOfCraft.spectatePreviousKey.getBoundKeyLocalizedText().getString() + " and "
                             + QualityOfCraft.spectateNextKey.getBoundKeyLocalizedText().getString()
-                            + " go to the previous and next one.", "With F5 you can look around them.");
+                            + " switch players, F5 looks around them.", "Stops as soon as you take damage.");
         } else if (module == TOGGLE_SNEAK) {
             description(ctx, "Always sneak, even in menus and Freecam.",
                     "Flying and swimming stay normal, and it", "pauses while you ride something.");

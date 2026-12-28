@@ -11,7 +11,10 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.Entity;
 
-/** See what the players around you see, while your body stays put. In third person you look around them yourself. */
+/**
+ * See what the players around you see, with their hearts, armor and hands, while your body stays put.
+ * In third person you look around them yourself.
+ */
 public final class Spectate {
     public static boolean active;
 
@@ -19,6 +22,8 @@ public final class Spectate {
     private static ClientPlayerEntity owner; // you
     private static Input savedInput;
     private static Perspective savedPerspective;
+    private static float lastHealth; // yours
+    private static int lastHurt;
     private static boolean orbiting;
     private static float yaw, pitch; // of the camera, while orbiting
 
@@ -47,6 +52,8 @@ public final class Spectate {
         owner.input = new Input(); // does nothing, so no walking or jumping
         savedPerspective = client.options.getPerspective();
         client.options.setPerspective(Perspective.FIRST_PERSON);
+        lastHealth = owner.getHealth();
+        lastHurt = owner.hurtTime;
         orbiting = false;
         Toast.clear();
         active = true;
@@ -102,6 +109,14 @@ public final class Spectate {
             disable();
             return;
         }
+        boolean hurt = owner.getHealth() < lastHealth || owner.hurtTime > lastHurt;
+        lastHealth = owner.getHealth();
+        lastHurt = owner.hurtTime;
+        if (hurt) { // you're needed
+            disable();
+            Toast.say("You took damage");
+            return;
+        }
         if (target.isRemoved() || !target.isAlive()) {
             if (others(client).isEmpty()) {
                 disable();
@@ -138,6 +153,11 @@ public final class Spectate {
         if (!orbiting) return;
         yaw += (float) dx * 0.15f;
         pitch = Math.max(-90f, Math.min(90f, pitch + (float) dy * 0.15f));
+    }
+
+    /** Whose hearts, armor and hands to show. Null while you're not spectating. */
+    public static AbstractClientPlayerEntity shown() {
+        return active ? target : null;
     }
 
     /** Whether this is the player whose eyes you're looking through. */
