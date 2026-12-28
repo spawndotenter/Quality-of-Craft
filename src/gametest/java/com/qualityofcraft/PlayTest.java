@@ -681,6 +681,25 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(60);
         int blocks = game.computeOnClient(mc -> BlockEsp.shown.size());
         game.takeScreenshot("highlights");
+        String glow = game.computeOnClient(mc -> {
+            StringBuilder got = new StringBuilder();
+            for (var entity : mc.world.getEntities()) {
+                if (mc.hasOutline(entity)) got.append(Hitboxes.id(entity.getType())).append(' ')
+                        .append(Integer.toHexString(entity.getTeamColorValue())).append(' ');
+            }
+            return got.toString();
+        });
+        check("ESP outlines what's picked", glow.contains("cow 55ff55") && glow.contains("husk ff5555") && !glow.contains("player"), glow);
+        // A cow in a cave that can't be seen into, so the game doesn't draw what's in there
+        run("fill -16 48 0 31 61 47 stone", "fill -16 62 0 31 75 47 stone", "fill -16 76 0 31 89 47 stone", "fill -16 90 0 31 95 47 stone",
+                "fill 5 70 21 10 73 26 air", "summon cow 8 70 24 {NoAI:1b,Silent:1b}");
+        look(-17.7f, 51.5f);
+        on(() -> { BlockEsp.toggle(); Tracers.toggle(); });
+        game.waitTicks(60);
+        game.takeScreenshot("esp-cave");
+        on(() -> { BlockEsp.toggle(); Tracers.toggle(); });
+        run("fill -16 48 0 31 61 47 air", "fill -16 62 0 31 75 47 air", "fill -16 76 0 31 89 47 air", "fill -16 90 0 31 95 47 air");
+        look(0, -5);
         run("setblock 3 102 7 stone", "setblock 2 105 5 diamond_ore", "setblock 1 105 5 diamond_ore");
         game.waitTicks(60);
         int after = game.computeOnClient(mc -> BlockEsp.shown.size());
@@ -707,8 +726,17 @@ public class PlayTest implements FabricClientGameTest {
         game.takeScreenshot("block-search");
         clickMenu(257, 73); // its color
         clickMenu(272, 74); // the fifth swatch
-        clickMenu(364, 133);
+        clickMenu(364, 157);
+        clickMenu(364, 133); // rainbow
+        game.waitTicks(5);
         game.takeScreenshot("block-color");
+        String rainbow = game.computeOnClient(mc -> {
+            Marks.Mark mark = BlockEsp.marks.all.get("minecraft:gold_ore");
+            Marks again = new Marks(BlockEsp.marks.save());
+            return mark.rainbow + " " + (mark.rgb() != mark.color) + " " + again.all.get("minecraft:gold_ore").rainbow + " " + BlockEsp.marks.save();
+        });
+        check("rainbow", rainbow.startsWith("true true true ") && rainbow.contains("gold_ore=155FFFF+"), rainbow);
+        clickMenu(272, 74); // picking a color ends it
         check("picking a block, its color and tracer", game.computeOnClient(mc -> BlockEsp.marks.save())
                 .contains("gold_ore=55FFFF+"), game.computeOnClient(mc -> BlockEsp.marks.save()));
         on(() -> {

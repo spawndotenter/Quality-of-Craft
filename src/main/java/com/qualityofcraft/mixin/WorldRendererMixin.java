@@ -1,8 +1,10 @@
 package com.qualityofcraft.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.qualityofcraft.Esp;
 import com.qualityofcraft.Overlay;
 import com.qualityofcraft.Spectate;
 import com.qualityofcraft.XRay;
@@ -42,6 +44,13 @@ public abstract class WorldRendererMixin {
             target = "Lnet/minecraft/client/render/Camera;getFocusedEntity()Lnet/minecraft/entity/Entity;"))
     private Entity qoc$showYou(Entity followed) {
         return Spectate.active ? MinecraftClient.getInstance().player : followed;
+    }
+
+    /** The game skips whatever is in a part of the world it doesn't draw, like a cave you can't see into. ESP shows it. */
+    @ModifyExpressionValue(method = "fillEntityRenderStates", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/world/ClientWorld;isOutOfHeightLimit(I)Z"))
+    private boolean qoc$showHidden(boolean always, @Local Entity entity) {
+        return always || Esp.shows(entity);
     }
 
     // The step that draws what shows through walls. Its lines would fade into the fog's color with distance.

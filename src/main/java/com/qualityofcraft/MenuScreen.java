@@ -371,7 +371,7 @@ public class MenuScreen extends Screen {
             if (color) {
                 boolean hover = inside && inside(mx, my, x + CELL_W - 25, y, 25, PICK_ROW - 2);
                 box(ctx, x + CELL_W - 23, y + 3, 19, 12, hover ? chosen() : muted());
-                box(ctx, x + CELL_W - 22, y + 4, 17, 10, 0xFF000000 | picked.marks.all.get(entry.id).color);
+                box(ctx, x + CELL_W - 22, y + 4, 17, 10, 0xFF000000 | picked.marks.all.get(entry.id).rgb());
             }
         }
         ctx.disableScissor();
@@ -410,49 +410,53 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static int hue(int degrees) {
-        return java.awt.Color.HSBtoRGB(degrees / 360f, 0.7f, 1) & 0xFFFFFF;
-    }
-
     /** The color of one picked block or entity, and for blocks whether it gets a tracer. */
     private void colorPage(DrawContext ctx, int mx, int my) {
         Marks.Mark mark = picked.marks.all.get(coloring);
         button(ctx, "<", 124, 16, 18, mx, my);
         textFit(ctx, picked.name(coloring), 150, 20, 1.25f, 220, ink());
         box(ctx, 384, 15, 34, 20, chosen());
-        box(ctx, 385, 16, 32, 18, 0xFF000000 | mark.color);
+        box(ctx, 385, 16, 32, 18, 0xFF000000 | mark.rgb());
         text(ctx, "Color", 126, 48, 1f, pale());
         for (int i = 0; i < Marks.COLORS.length; i++) {
             int x = 126 + i * 34;
-            if (mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, chosen());
+            if (!mark.rainbow && mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, chosen());
             box(ctx, x, 64, 20, 20, 0xFF000000 | Marks.COLORS[i]);
         }
         for (int i = 0; i < HUE_W; i++) { // any color
-            fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | hue(i * 360 / HUE_W));
+            fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | Marks.hue(i * 360 / HUE_W));
         }
+        textFit(ctx, "Rainbow", 126, 129, 1f, 178, ink());
+        button(ctx, mark.rainbow ? "ON" : "OFF", 310, 124, 108, mx, my);
         if (!picked.blocks) return;
-        textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, ink());
-        button(ctx, mark.tracer ? "ON" : "OFF", 310, 124, 108, mx, my);
+        textFit(ctx, "Tracer leading to it", 126, 153, 1f, 178, ink());
+        button(ctx, mark.tracer ? "ON" : "OFF", 310, 148, 108, mx, my);
     }
 
     private void colorClick(int mx, int my) {
         Marks.Mark mark = picked.marks.all.get(coloring);
         for (int i = 0; i < Marks.COLORS.length; i++) {
-            if (inside(mx, my, 126 + i * 34, 64, 20, 20)) mark.color = Marks.COLORS[i];
+            if (!inside(mx, my, 126 + i * 34, 64, 20, 20)) continue;
+            mark.color = Marks.COLORS[i];
+            mark.rainbow = false;
         }
         if (inside(mx, my, 124, 16, 18, 18)) {
             coloring = null;
         } else if (inside(mx, my, HUE_X, 96, HUE_W, 16)) {
             draggingColor = true;
             dragColor(mx);
-        } else if (picked.blocks && inside(mx, my, 310, 124, 108, 18)) {
+        } else if (inside(mx, my, 310, 124, 108, 18)) {
+            mark.rainbow = !mark.rainbow;
+        } else if (picked.blocks && inside(mx, my, 310, 148, 108, 18)) {
             mark.tracer = !mark.tracer;
         }
         Config.save();
     }
 
     private void dragColor(int mx) {
-        picked.marks.all.get(coloring).color = hue(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
+        Marks.Mark mark = picked.marks.all.get(coloring);
+        mark.color = Marks.hue(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
+        mark.rainbow = false;
     }
 
     /** A row with a button that opens a list to pick from. */
@@ -1109,8 +1113,8 @@ public class MenuScreen extends Screen {
                     "entities you pick, each in its own color.", "");
             pickRow(ctx, "Entities", TRACER_PICKS, 92, mx, my);
         } else if (module == ESP) {
-            description(ctx, "Highlights the hitboxes of the entities",
-                    "you pick through walls, each in its own", "color.");
+            description(ctx, "Outlines the entities you pick, even",
+                    "through walls, each in its own color.", "");
             pickRow(ctx, "Entities", ESP_PICKS, 92, mx, my);
         } else if (module == LONG_JUMP) {
             description(ctx, "Jump this many times farther than normal.",

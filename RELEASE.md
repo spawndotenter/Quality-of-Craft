@@ -2,19 +2,20 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 
 | Minecraft | Java | Jar |
 |---|---|---|
-| 1.21.11 | 21+ | `quality-of-craft-1.2.1-mc1.21.11.jar` |
-| 26.1 | 25+ | `quality-of-craft-1.2.1-mc26.1.jar` |
-| 26.1.1 | 25+ | `quality-of-craft-1.2.1-mc26.1.1.jar` |
-| 26.1.2 | 25+ | `quality-of-craft-1.2.1-mc26.1.2.jar` |
-| 26.2 | 25+ | `quality-of-craft-1.2.1-mc26.2.jar` |
-| 26.3 | 25+ | `quality-of-craft-1.2.1-mc26.3.jar` |
-| 26.4 | 25+ | `quality-of-craft-1.2.1-mc26.4.jar` |
-| 26.4.1 | 25+ | `quality-of-craft-1.2.1-mc26.4.1.jar` |
+| 1.21.11 | 21+ | `quality-of-craft-1.2.3-mc1.21.11.jar` |
+| 26.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.jar` |
+| 26.1.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.1.jar` |
+| 26.1.2 | 25+ | `quality-of-craft-1.2.3-mc26.1.2.jar` |
+| 26.2 | 25+ | `quality-of-craft-1.2.3-mc26.2.jar` |
+| 26.3 | 25+ | `quality-of-craft-1.2.3-mc26.3.jar` |
+| 26.4 | 25+ | `quality-of-craft-1.2.3-mc26.4.jar` |
+| 26.4.1 | 25+ | `quality-of-craft-1.2.3-mc26.4.1.jar` |
 
-**New since 1.2.0**
-- Spectate module: see through the eyes of the players around you, with their hearts, armor and hands. Q and E switch players, F5 lets you look around them, and Esc or Ctrl gets you back.
-- Spectate stops when you take damage. You can turn that off, and pick other keys than Q and E, in its settings.
-- The player list (Tab) moves down when a message of this mod is at the top of the screen
+**New since 1.2.1**
+- ESP outlines the shape of a player or mob instead of drawing a box around it
+- Rainbow, a new choice in the color settings of ESP, Tracers and Block ESP
+- Click a player in Freecam to spectate them. Freecam has a crosshair now.
+- The title screen tells you when there's a new version, with a link to its page. The mod looks for one when the game starts, on spawndotenter.men or this GitHub page, and never downloads anything by itself.
 
 **Good to know**
 - On a server, lava still burns you with Jesus on. Use Fire Resistance. Water is fine, and so is lava in singleplayer.

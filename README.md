@@ -1,6 +1,6 @@
 # Quality of Craft (Fabric)
 
-Pre-Release 3 1.21.11 v1.3.2. The versions for Minecraft 26.1 to 26.4.1 are at 1.2.1.
+Version 1.2.3, for Minecraft 1.21.11 and 26.1 to 26.4.1.
 
 Build with Java 21 and Gradle 9.2+: `gradle build` (jar ends up in `build/libs/`).
 Or push to GitHub and run the "build" workflow under Actions.
@@ -14,6 +14,7 @@ Uses Yarn names (Mojang's in `26/`). Code is in `src/main/java/com/qualityofcraf
 - `MenuAnimation.java` how the menu and blur come and go
 - `Theme.java` menu font and colors, and `Shade.java` which color goes where
 - `MenuButton.java` the title screen and pause menu button
+- `Updates.java` looks for a new version when the game starts, and `NewsButton.java` tells you about it on the title screen
 - `Toast.java` the message at the top when you use a module's key
 - `Freecam.java` the Freecam module
 - `Speed.java` the Speed module
