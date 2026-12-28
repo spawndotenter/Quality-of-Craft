@@ -9,14 +9,18 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** The hearts, armor bar and hotbar of the player you're spectating, in place of yours. */
 @Mixin(InGameHud.class)
 public abstract class InGameHudMixin {
+    @Unique private static final int WORN_UP = 12; // clear of the locator bar below, and the arrows on top of it
+
     @Inject(method = "getCameraPlayer", at = @At("RETURN"), cancellable = true)
     private void qoc$theirs(CallbackInfoReturnable<PlayerEntity> cir) {
         if (Spectate.active) cir.setReturnValue(Spectate.shown());
@@ -45,9 +49,15 @@ public abstract class InGameHudMixin {
         for (int i = 0; i < slots.length; i++) {
             ItemStack worn = player.getEquippedStack(slots[i]);
             int x = right - 18 * (slots.length - i) + 1;
-            ctx.drawItem(worn, x, top - 1);
-            ctx.drawStackOverlay(MinecraftClient.getInstance().textRenderer, worn, x, top - 1);
+            ctx.drawItem(worn, x, top - WORN_UP);
+            ctx.drawStackOverlay(MinecraftClient.getInstance().textRenderer, worn, x, top - WORN_UP);
         }
+    }
+
+    /** The bubbles go above that. */
+    @ModifyVariable(method = "renderAirBubbles", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private int qoc$airUp(int top) {
+        return Spectate.active ? top - WORN_UP : top;
     }
 
     @ModifyExpressionValue(method = "tick()V", at = @At(value = "INVOKE",

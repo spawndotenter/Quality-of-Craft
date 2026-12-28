@@ -1231,7 +1231,17 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(5);
             String alice = camera.get();
             game.waitTicks(10); // until the hands are up
-            if (!dedicated) game.takeScreenshot("spectate-alice");
+            if (!dedicated) {
+                game.takeScreenshot("spectate-alice");
+                // The locator bar shows these, one above and one below so they get arrows, and air bubbles
+                for (String at : new String[] {"-8 140", "8 60", "0 100"}) {
+                    run("summon armor_stand " + at + " -11 {NoGravity:1b,attributes:[{id:\"minecraft:waypoint_transmit_range\",base:1000}]}");
+                }
+                game.runOnClient(mc -> mc.world.getEntityById(1_000_000).setAir(150));
+                game.waitTicks(5);
+                game.takeScreenshot("spectate-locator");
+                game.runOnClient(mc -> mc.world.getEntityById(1_000_000).setAir(300));
+            }
             input.pressKey(GLFW.GLFW_KEY_E);
             game.waitTicks(3);
             String bob = camera.get();
