@@ -8,6 +8,7 @@ import net.minecraft.text.Text;
 /** "(G) [Speed Enabled]" at the top of the screen after you press a module's key. */
 public final class Toast {
     private static final long SHOW = 2000, FADE = 400; // milliseconds
+    private static final int ROW = 24; // from one to the next
 
     private static Text key, message;
     private static boolean on;
@@ -45,16 +46,28 @@ public final class Toast {
             Text keys = Text.literal("(").append(QualityOfCraft.spectatePreviousKey.getBoundKeyLocalizedText()).append(" / ")
                     .append(QualityOfCraft.spectateNextKey.getBoundKeyLocalizedText()).append(")");
             bar(ctx, keys, Text.literal("[Spectating " + Spectate.label() + "]"), true, 255, y);
-            y += 24;
+            y += ROW;
         }
         if (message == null) return;
-        long left = SHOW + FADE - (System.nanoTime() - since) / 1000000;
+        long left = left();
         if (left <= 0) {
             message = null;
             return;
         }
         int alpha = (int) Math.min(255, 255 * left / FADE);
         if (alpha >= 8) bar(ctx, key, message, on, alpha, y);
+    }
+
+    private static long left() {
+        return SHOW + FADE - (System.nanoTime() - since) / 1000000;
+    }
+
+    /** How far down the list of players has to go to stay clear. Slides back as the message fades. */
+    public static float room() {
+        if (MinecraftClient.getInstance().options.hudHidden) return 0;
+        float rows = Spectate.active ? 1 : 0;
+        if (message != null) rows += Math.max(0, Math.min(1, left() / (float) FADE));
+        return Math.max(0, rows * ROW - 5); // the list starts a little down already
     }
 
     private static void bar(DrawContext ctx, Text key, Text message, boolean on, int alpha, int y) {

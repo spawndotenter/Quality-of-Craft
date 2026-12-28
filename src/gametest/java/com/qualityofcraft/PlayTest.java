@@ -1359,6 +1359,33 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(5);
             check("E and Q work as usual again", inventory && serverMe(p -> p.getMainHandStack().isEmpty()), inventory);
         });
+        section("tab list", () -> {
+            if (!dedicated) return; // there's no list alone
+            arena();
+            input.holdKey(GLFW.GLFW_KEY_TAB);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-plain");
+            game.runOnClient(mc -> {
+                var fake = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Alice"));
+                fake.setId(1_000_000);
+                fake.refreshPositionAndAngles(0.5, 100, 6.5, 180, 10);
+                mc.world.addEntity(fake);
+                Spectate.toggle();
+            });
+            game.waitTicks(3);
+            game.takeScreenshot("tab-spectate");
+            input.pressKey(G);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-both");
+            on(Spectate::disable);
+            game.waitTicks(3);
+            game.takeScreenshot("tab-toast");
+            input.releaseKey(GLFW.GLFW_KEY_TAB);
+            game.waitTicks(60);
+            check("the list moves back", game.computeOnClient(mc -> Toast.room()) == 0f, "");
+            game.runOnClient(mc -> mc.world.removeEntity(1_000_000, net.minecraft.entity.Entity.RemovalReason.DISCARDED));
+        });
         section("hitboxes", () -> {
             arena();
             run("summon pig 0.5 100 3.0 {NoAI:1b,Silent:1b,Health:10f}");
