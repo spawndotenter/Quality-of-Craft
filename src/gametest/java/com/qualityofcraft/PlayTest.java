@@ -969,6 +969,7 @@ public class PlayTest implements FabricClientGameTest {
             run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air");
             double[] run = sprint(false, () -> {}), jump = sprint(true, () -> {});
             run("tp @a 0.5 100 0.5");
+            mineTime(); // the game pauses a little after each block, so skip the first
             int dig = mineTime();
             run("item replace entity @a weapon.mainhand with iron_sword");
             on(() -> AntiHunger.active = true);
@@ -987,7 +988,7 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> { Config.hungerGround = true; Config.hungerSprint = false; });
             double[] groundOnly = sprint(true, () -> {});
             on(() -> { Config.hungerSprint = true; });
-            check("each option helps by itself", sprintOnly[0] < jump[0] * 0.4 && groundOnly[0] < jump[0] * 0.4,
+            check("each option helps by itself", sprintOnly[0] < jump[0] * 0.25 && groundOnly[0] < jump[0] * 0.25,
                     sprintOnly[0] + ", " + groundOnly[0]);
             run("clear @a", "tp @a 0.5 100 0.5");
             int digStill = mineTime();

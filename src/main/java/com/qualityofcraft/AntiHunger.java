@@ -41,6 +41,9 @@ public final class AntiHunger {
         // The server has to see you land, or your falls would add up and hurt later
         boolean landed = real && (!wasGround || player.getY() < lastY);
         ground = real && (landed || !hidesGround(player));
+        // The server puts you on the ground by itself, and charges for a jump if you leave it going up.
+        // So say you're off it just before, while you haven't moved yet
+        if (!real && wasGround && player.getY() > lastY && canHide(player)) sendGround(player, false);
         wasGround = real;
         lastY = player.getY();
     }
@@ -49,13 +52,12 @@ public final class AntiHunger {
         return ground;
     }
 
-    /** After a landing the server should forget the ground again before you jump off it. */
-    public static boolean leavesAgain(ClientPlayerEntity player) {
-        return ground && hidesGround(player);
+    private static boolean hidesGround(ClientPlayerEntity player) {
+        return player.isOnGround() && canHide(player);
     }
 
-    private static boolean hidesGround(ClientPlayerEntity player) {
-        if (!active || !Config.hungerGround || !player.isOnGround() || player.isTouchingWater()
+    private static boolean canHide(ClientPlayerEntity player) {
+        if (!active || !Config.hungerGround || player.isTouchingWater()
                 || player.hasVehicle() || player.getAbilities().flying) return false;
         // Digging is five times slower off the ground
         if (MinecraftClient.getInstance().interactionManager.isBreakingBlock() || PacketMine.isBusy()) return false;

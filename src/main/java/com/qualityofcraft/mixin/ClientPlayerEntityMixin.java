@@ -6,7 +6,6 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.util.math.Box;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -15,8 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** What Anti-Hunger tells the server, and a wider look for big Hitboxes. */
 @Mixin(ClientPlayerEntity.class)
 public abstract class ClientPlayerEntityMixin {
-    @Shadow private boolean lastOnGround;
-
     @Inject(method = "sendMovementPackets", at = @At("HEAD"))
     private void qoc$beforeMove(CallbackInfo ci) {
         AntiHunger.beforeMove((ClientPlayerEntity) (Object) this);
@@ -26,14 +23,6 @@ public abstract class ClientPlayerEntityMixin {
             target = "Lnet/minecraft/client/network/ClientPlayerEntity;isOnGround()Z"))
     private boolean qoc$ground(ClientPlayerEntity player) {
         return AntiHunger.reportedGround();
-    }
-
-    @Inject(method = "sendMovementPackets", at = @At("RETURN"))
-    private void qoc$afterMove(CallbackInfo ci) {
-        ClientPlayerEntity player = (ClientPlayerEntity) (Object) this;
-        if (!lastOnGround || !AntiHunger.leavesAgain(player)) return;
-        AntiHunger.hideGround(player);
-        lastOnGround = false;
     }
 
     @Redirect(method = "sendSprintingPacket", at = @At(value = "INVOKE",
