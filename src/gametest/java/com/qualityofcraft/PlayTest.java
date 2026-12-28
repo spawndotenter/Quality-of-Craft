@@ -1317,7 +1317,8 @@ public class PlayTest implements FabricClientGameTest {
             for (int key : new int[] {GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL}) {
                 input.pressKey(key);
                 game.waitTicks(3);
-                left.append(game.computeOnClient(mc -> !Spectate.active && mc.currentScreen == null));
+                boolean out = game.computeOnClient(mc -> !Spectate.active && mc.currentScreen == null);
+                left.append(out);
                 on(Spectate::toggle);
                 game.waitTicks(2);
             }
