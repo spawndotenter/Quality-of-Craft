@@ -1,7 +1,9 @@
 package com.qualityofcraft.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.qualityofcraft.AntiHunger;
 import com.qualityofcraft.Hitboxes;
+import com.qualityofcraft.ToggleSneak;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.util.math.Box;
@@ -11,9 +13,21 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** What Anti-Hunger tells the server, and a wider look for big Hitboxes. */
+/** Toggle Sneak, what Anti-Hunger tells the server, and a wider look for big Hitboxes. */
 @Mixin(ClientPlayerEntity.class)
 public abstract class ClientPlayerEntityMixin {
+    @Inject(method = "tickMovement", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/input/Input;tick()V"))
+    private void qoc$sneak(CallbackInfo ci) {
+        ToggleSneak.apply((ClientPlayerEntity) (Object) this);
+    }
+
+    @ModifyExpressionValue(method = "tickMovement", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/PlayerInput;sneak()Z"))
+    private boolean qoc$goDown(boolean sneaking) {
+        return ToggleSneak.goesDown((ClientPlayerEntity) (Object) this, sneaking);
+    }
+
     @Inject(method = "sendMovementPackets", at = @At("HEAD"))
     private void qoc$beforeMove(CallbackInfo ci) {
         AntiHunger.beforeMove((ClientPlayerEntity) (Object) this);

@@ -66,7 +66,7 @@ public class PlayTest implements FabricClientGameTest {
         if (XRay.active) XRay.toggle();
         Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
         BlockEsp.active = Tracers.active = Esp.active = false;
-        LongJump.active = JumpPower.active = AntiHunger.active = false;
+        LongJump.active = JumpPower.active = AntiHunger.active = ToggleSneak.active = false;
         Config.longJump = Config.jumpPower = 2;
         Config.auraTargets = 1;
         Config.flyLegacy = false;
@@ -537,15 +537,10 @@ public class PlayTest implements FabricClientGameTest {
         input.pressKey(MENU);
         game.waitTicks(2);
         clickMenu(50, 20);
-        input.scroll(-20);
-        input.scroll(2);
-        game.waitTicks(1);
-        clickMenu(253, 32); // one row up from the last
+        openSettings(18);
         game.takeScreenshot("settings-esp");
         clickMenu(133, 25);
-        input.scroll(2); // Block ESP is one row up
-        game.waitTicks(1);
-        clickMenu(253, 32);
+        openSettings(16);
         clickMenu(340, 101);
         game.takeScreenshot("block-list");
         input.typeChars("gold ore");
@@ -894,6 +889,14 @@ public class PlayTest implements FabricClientGameTest {
                 && hit.getEntity().getType() == EntityType.PIG);
     }
 
+    /** Opens a module's settings from the list, by its place in it. */
+    private void openSettings(int module) {
+        input.scroll(40);
+        input.scroll(-(module / 2) * 2); // two notches a row, so it ends up at the top
+        game.waitTicks(1);
+        clickMenu(module % 2 == 0 ? 253 : 403, 32);
+    }
+
     /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
     private void clickMenu(double x, double y) {
         double[] at = game.computeOnClient(mc -> {
@@ -970,14 +973,10 @@ public class PlayTest implements FabricClientGameTest {
             if (dedicated) return;
             input.pressKey(MENU);
             game.waitTicks(2);
-            input.scroll(-20);
-            input.scroll(2);
-            game.waitTicks(1);
-            game.takeScreenshot("jumps-menu");
-            clickMenu(403, 32);
+            openSettings(19);
             game.takeScreenshot("settings-long-jump");
             clickMenu(133, 25);
-            clickMenu(253, 68);
+            openSettings(20);
             game.takeScreenshot("settings-jump-power");
             input.pressKey(ESC);
             input.pressKey(MENU);
@@ -1038,13 +1037,67 @@ public class PlayTest implements FabricClientGameTest {
             }
             input.pressKey(MENU);
             game.waitTicks(2);
-            input.scroll(-20);
-            game.waitTicks(1);
-            clickMenu(403, 32);
+            openSettings(21);
             game.takeScreenshot("settings-anti-hunger");
             input.pressKey(ESC);
             input.pressKey(MENU);
             game.waitTicks(2);
+        });
+        section("toggle sneak", () -> {
+            arena();
+            Supplier<Boolean> sneaking = () -> {
+                game.waitTicks(5);
+                return serverMe(p -> p.isSneaking() && p.isInSneakingPose());
+            };
+            boolean before = sneaking.get();
+            on(() -> ToggleSneak.active = true);
+            boolean plain = sneaking.get();
+            input.pressKey(MENU);
+            boolean menu = sneaking.get();
+            if (!dedicated) {
+                openSettings(22);
+                game.takeScreenshot("settings-toggle-sneak");
+                input.pressKey(ESC);
+            }
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            input.pressKey(GLFW.GLFW_KEY_E);
+            boolean inventory = sneaking.get() && game.computeOnClient(mc -> mc.currentScreen != null);
+            input.pressKey(ESC);
+            game.waitTicks(2);
+            on(Freecam::toggle);
+            boolean freecam = sneaking.get();
+            if (!dedicated) game.takeScreenshot("freecam-sneak");
+            on(() -> ToggleSneak.active = false);
+            boolean stops = !sneaking.get();
+            on(() -> { ToggleSneak.active = true; });
+            boolean again = sneaking.get();
+            on(Freecam::toggle);
+            boolean after = sneaking.get();
+            check("sneaks everywhere", !before && plain && menu && inventory && freecam && again && after,
+                    plain + " menu " + menu + " inventory " + inventory + " freecam " + freecam + " " + again + " after " + after);
+            check("stops in Freecam too", stops, "");
+            run("fill -12 99 6 12 99 12 air", "tp @a 0.5 100 3.5 0 0");
+            input.holdKeyFor(W, 60);
+            game.waitTicks(5);
+            check("holds you at an edge", me(p -> p.getY()) == 100 && me(p -> p.getZ()) > 5.9, me(p -> p.getZ()));
+            on(Fly::toggle);
+            game.waitTicks(20);
+            double y = me(p -> p.getY());
+            game.waitTicks(30);
+            double later = me(p -> p.getY());
+            input.holdKeyFor(GLFW.GLFW_KEY_LEFT_SHIFT, 10);
+            double down = me(p -> p.getY());
+            check("flying only goes down with Shift", y > 100.2 && later == y && down < later - 0.5, y + " " + later + " " + down);
+            on(Fly::toggle);
+            arena();
+            run("summon pig 0.5 100 3.5 {NoAI:1b,Silent:1b,equipment:{saddle:{id:saddle}}}", "ride @p mount @e[type=pig,limit=1]");
+            game.waitTicks(20);
+            check("doesn't throw you off what you ride", serverMe(p -> p.hasVehicle()) && me(p -> p.hasVehicle()), "");
+            run("ride @p dismount");
+            check("and goes on after", sneaking.get(), "");
+            on(() -> ToggleSneak.active = false);
+            check("stands up again", !sneaking.get(), "");
         });
         section("hitboxes", () -> {
             arena();

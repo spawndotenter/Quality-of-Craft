@@ -42,13 +42,13 @@ public class MenuScreen extends Screen {
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
-        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER"};
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
-            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21;
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22;
 
     static final int MODULE_COUNT = MODULES.length;
 
@@ -961,6 +961,7 @@ public class MenuScreen extends Screen {
             case LONG_JUMP: return LongJump.active;
             case JUMP_POWER: return JumpPower.active;
             case ANTI_HUNGER: return AntiHunger.active;
+            case TOGGLE_SNEAK: return ToggleSneak.active;
             default: return Fly.active;
         }
     }
@@ -988,6 +989,7 @@ public class MenuScreen extends Screen {
             case LONG_JUMP: LongJump.toggle(); break;
             case JUMP_POWER: JumpPower.toggle(); break;
             case ANTI_HUNGER: AntiHunger.toggle(); break;
+            case TOGGLE_SNEAK: ToggleSneak.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -1015,6 +1017,7 @@ public class MenuScreen extends Screen {
             case LONG_JUMP: return QualityOfCraft.longJumpKey;
             case JUMP_POWER: return QualityOfCraft.jumpPowerKey;
             case ANTI_HUNGER: return QualityOfCraft.antiHungerKey;
+            case TOGGLE_SNEAK: return QualityOfCraft.toggleSneakKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -1100,6 +1103,9 @@ public class MenuScreen extends Screen {
         } else if (module == JUMP_POWER) {
             description(ctx, "Jump this many times higher than normal.",
                     "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
+        } else if (module == TOGGLE_SNEAK) {
+            description(ctx, "Always sneak, even in menus and Freecam.",
+                    "Flying and swimming stay normal, and it", "pauses while you ride something.");
         } else if (module == ANTI_HUNGER) {
             description(ctx, "Lose hunger slower by not telling the",
                     "server about these. Healing, fighting", "and mining still make you hungry.");

@@ -13,7 +13,7 @@ public final class AutoStep {
 
     /** Sneaking keeps the normal step height, so you still can't slip off edges. */
     public static float stepHeight(Entity entity, float normal) {
-        if (!active || entity != MinecraftClient.getInstance().player || entity.isSneaking()) {
+        if (!active || entity != MinecraftClient.getInstance().player || ToggleSneak.byHand(entity)) {
             return normal;
         }
         return Math.max(normal, 1.0f);

@@ -39,6 +39,7 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding longJumpKey;
     public static KeyBinding jumpPowerKey;
     public static KeyBinding antiHungerKey;
+    public static KeyBinding toggleSneakKey;
 
     @Override
     public void onInitializeClient() {
@@ -95,6 +96,8 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.jump_power", -1, category));
         antiHungerKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.anti_hunger", -1, category));
+        toggleSneakKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.toggle_sneak", -1, category));
         Config.load();
         Profiles.find();
         XRay.register();
@@ -137,6 +140,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, longJumpKey, "Long Jump", LongJump::toggle, () -> LongJump.active);
             onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
             onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
+            onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);

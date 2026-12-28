@@ -22,5 +22,6 @@
   "key.quality_of_craft.esp": "ESP",
   "key.quality_of_craft.long_jump": "Long Jump",
   "key.quality_of_craft.jump_power": "Jump Power",
-  "key.quality_of_craft.anti_hunger": "Anti-Hunger"
+  "key.quality_of_craft.anti_hunger": "Anti-Hunger",
+  "key.quality_of_craft.toggle_sneak": "Toggle Sneak"
 }

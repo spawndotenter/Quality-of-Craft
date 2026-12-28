@@ -62,7 +62,7 @@ public final class Fly {
                 player.setVelocity(v.x, player.isOnGround() ? 0.3 : 0, v.z);
                 abilities.flying = true;
                 if (Config.flyLegacy) player.sendAbilitiesUpdate();
-            } else if (!abilities.flying && !(player.isOnGround() && player.isSneaking())) {
+            } else if (!abilities.flying && !(player.isOnGround() && ToggleSneak.byHand(player))) {
                 // Landing normally ends flight, so start it again unless you're sneaking on the ground
                 abilities.flying = true;
                 if (Config.flyLegacy) player.sendAbilitiesUpdate();
