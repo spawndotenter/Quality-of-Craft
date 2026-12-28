@@ -20,25 +20,49 @@ public final class Toast {
         since = System.nanoTime();
     }
 
+    /** Something you should know that isn't a module turning on or off. */
+    static void say(String text) {
+        key = null;
+        message = Text.literal(text);
+        on = false;
+        since = System.nanoTime();
+    }
+
+    /** These can come up while the menu is open, so it shows them too. */
+    static boolean isSaying() {
+        return message != null && key == null;
+    }
+
     public static void render(DrawContext ctx) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (message == null || client.options.hudHidden) return; // hidden by F1
+        if (client.options.hudHidden) return; // hidden by F1
+        int y = 10;
+        if (Spectate.active) {
+            Text keys = Text.literal("(").append(QualityOfCraft.spectatePreviousKey.getBoundKeyLocalizedText()).append(" / ")
+                    .append(QualityOfCraft.spectateNextKey.getBoundKeyLocalizedText()).append(")");
+            bar(ctx, keys, Text.literal("[Spectating " + Spectate.name() + "]"), true, 255, y);
+            y += 24;
+        }
+        if (message == null) return;
         long left = SHOW + FADE - (System.nanoTime() - since) / 1000000;
         if (left <= 0) {
             message = null;
             return;
         }
         int alpha = (int) Math.min(255, 255 * left / FADE);
-        if (alpha < 8) return;
+        if (alpha >= 8) bar(ctx, key, message, on, alpha, y);
+    }
 
-        TextRenderer font = client.textRenderer;
-        Text a = Theme.apply(key.copy(), Config.font), b = Theme.apply(message.copy(), Config.font);
-        int wa = font.getWidth(a), w = wa + 5 + font.getWidth(b);
-        int x = (ctx.getScaledWindowWidth() - w) / 2, y = 10;
+    private static void bar(DrawContext ctx, Text key, Text message, boolean on, int alpha, int y) {
+        TextRenderer font = MinecraftClient.getInstance().textRenderer;
+        Text a = key == null ? Text.empty() : Theme.apply(key.copy(), Config.font);
+        Text b = Theme.apply(message.copy(), Config.font);
+        int wa = key == null ? 0 : font.getWidth(a) + 5, w = wa + font.getWidth(b);
+        int x = (ctx.getScaledWindowWidth() - w) / 2;
         MenuScreen.box(ctx, x - 8, y - 6, w + 16, 20, fade(Shade.ACCENT.get(), alpha));
         MenuScreen.box(ctx, x - 7, y - 5, w + 14, 18, fade(Shade.CONTENT.get(), alpha));
         ctx.drawText(font, a, x, y, fade(Shade.INK_MUTED.get(), alpha), Config.legacyMenu);
-        ctx.drawText(font, b, x + wa + 5, y, fade(on ? Shade.ON.get() : Shade.INK.get(), alpha), Config.legacyMenu);
+        ctx.drawText(font, b, x + wa, y, fade(on ? Shade.ON.get() : Shade.INK.get(), alpha), Config.legacyMenu);
     }
 
     private static int fade(int color, int alpha) {

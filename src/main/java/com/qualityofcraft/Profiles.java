@@ -162,8 +162,13 @@ final class Profiles {
             now.setProperty("on." + id(key), Boolean.toString(MenuScreen.isOn(i)));
             now.setProperty("key." + id(key), key.getBoundKeyTranslationKey());
         }
-        now.setProperty("key." + id(QualityOfCraft.openKey), QualityOfCraft.openKey.getBoundKeyTranslationKey());
+        for (KeyBinding key : otherKeys()) now.setProperty("key." + id(key), key.getBoundKeyTranslationKey());
         return now;
+    }
+
+    /** The ones that don't turn a module on or off. */
+    private static KeyBinding[] otherKeys() {
+        return new KeyBinding[] {QualityOfCraft.openKey, QualityOfCraft.spectatePreviousKey, QualityOfCraft.spectateNextKey};
     }
 
     private static String id(KeyBinding key) {
@@ -209,7 +214,7 @@ final class Profiles {
 
         if (!profile.parts.contains(Part.KEYBINDS)) return;
         for (int i = 0; i < MenuScreen.MODULE_COUNT; i++) bind(MenuScreen.moduleKey(i), wanted);
-        bind(QualityOfCraft.openKey, wanted);
+        for (KeyBinding key : otherKeys()) bind(key, wanted);
         KeyBinding.updateKeysByCode();
         MinecraftClient.getInstance().options.write();
     }

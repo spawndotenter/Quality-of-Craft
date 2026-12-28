@@ -121,7 +121,7 @@ public final class PacketMine {
             holdAdds = true;
             return;
         }
-        if (!holdAdds || holdWait > 0 || Freecam.active || player.isUsingItem()) return;
+        if (!holdAdds || holdWait > 0 || Spectate.away() || player.isUsingItem()) return;
         if (!(client.crosshairTarget instanceof BlockHitResult)) return;
         BlockHitResult hit = (BlockHitResult) client.crosshairTarget;
         BlockPos pos = hit.getBlockPos();

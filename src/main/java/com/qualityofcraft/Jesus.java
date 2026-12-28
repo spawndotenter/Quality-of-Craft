@@ -72,7 +72,7 @@ public final class Jesus {
 
     /** If you end up in the fluid, carry you back to the top. */
     public static Vec3d rise(Entity entity, MovementType type, Vec3d movement) {
-        if (!active || Freecam.active || type != MovementType.SELF) return movement;
+        if (!active || Spectate.away() || type != MovementType.SELF) return movement;
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (entity != player || ToggleSneak.byHand(player) || player.getAbilities().flying
                 || player.hasVehicle() || !(player.isTouchingWater() || player.isInLava())) {

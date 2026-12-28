@@ -61,6 +61,7 @@ public class PlayTest implements FabricClientGameTest {
         if (Fly.active) Fly.toggle();
         if (Freecam.active || Freecam.waiting) Freecam.toggle();
         if (PacketMine.active) PacketMine.toggle();
+        Spectate.disable();
         Speed.active = AutoStep.active = Jesus.active = NoFallDamage.active = false;
         AutoSwing.active = Critical.active = AirJump.active = SpeedMine.active = false;
         if (XRay.active) XRay.toggle();
@@ -1178,6 +1179,95 @@ public class PlayTest implements FabricClientGameTest {
             check("reminds a server that forgot", sneaking.get(), "");
             on(() -> ToggleSneak.active = false);
             check("stands up again", !sneaking.get(), "");
+        });
+        section("spectate", () -> {
+            arena();
+            run("item replace entity @a weapon.mainhand with iron_sword");
+            on(Spectate::toggle);
+            check("needs someone to spectate", game.computeOnClient(mc -> !Spectate.active && Toast.isSaying()), "");
+            if (!dedicated) {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                game.takeScreenshot("spectate-nobody");
+                openSettings(23);
+                game.takeScreenshot("settings-spectate");
+                input.pressKey(ESC);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+            }
+            // Only your own game knows about these two, which is all the module needs
+            game.runOnClient(mc -> {
+                for (int i = 0; i < 2; i++) {
+                    var fake = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), i == 0 ? "Alice" : "bob"));
+                    fake.setId(1_000_000 + i);
+                    fake.refreshPositionAndAngles(i == 0 ? 0.5 : 8.5, 100, i == 0 ? 6.5 : 0.5, i == 0 ? 180 : 90, 10);
+                    mc.world.addEntity(fake);
+                }
+            });
+            game.waitTicks(3);
+            Supplier<String> camera = () -> game.computeOnClient(mc -> {
+                var at = mc.gameRenderer.getCamera();
+                return Math.round(at.getCameraPos().x * 10) / 10.0 + " " + Math.round(at.getCameraPos().z * 10) / 10.0 + " " + Math.round(at.getYaw());
+            });
+            double z = me(p -> p.getZ());
+            float yaw = me(p -> p.getYaw());
+            on(Spectate::toggle);
+            game.waitTicks(5);
+            String alice = camera.get();
+            if (!dedicated) game.takeScreenshot("spectate-alice");
+            input.pressKey(GLFW.GLFW_KEY_E);
+            game.waitTicks(3);
+            String bob = camera.get();
+            boolean shut = game.computeOnClient(mc -> mc.currentScreen == null);
+            if (!dedicated) game.takeScreenshot("spectate-bob");
+            input.pressKey(GLFW.GLFW_KEY_E);
+            game.waitTicks(3);
+            String around = camera.get();
+            input.pressKey(GLFW.GLFW_KEY_Q);
+            game.waitTicks(3);
+            String back = camera.get();
+            String held = serverMe(p -> p.getMainHandStack().getItem().toString());
+            check("Q and E switch players", alice.equals("0.5 6.5 180") && bob.equals("8.5 0.5 90") && around.equals(alice) && back.equals(bob)
+                    && shut && held.equals("minecraft:iron_sword"), alice + " / " + bob + " / " + around + " / " + back + " / " + shut + " " + held);
+            game.runOnClient(mc -> mc.player.changeLookDirection(200, 0));
+            game.waitTicks(2);
+            String still = camera.get();
+            input.pressKey(GLFW.GLFW_KEY_F5);
+            game.waitTicks(3);
+            String behind = camera.get();
+            game.runOnClient(mc -> mc.player.changeLookDirection(-400, 100));
+            game.waitTicks(3);
+            String orbit = camera.get();
+            if (!dedicated) game.takeScreenshot("spectate-f5");
+            input.pressKey(GLFW.GLFW_KEY_F5);
+            game.waitTicks(3);
+            String front = camera.get();
+            check("F5 lets you look around", still.equals(bob) && behind.equals("12.5 0.5 90") && orbit.endsWith(" 30") && front.endsWith(" 210"),
+                    still + " / " + behind + " / " + orbit + " / " + front);
+            input.holdKeyFor(W, 10);
+            input.pressMouse(LEFT);
+            check("your body stays put", Math.abs(me(p -> p.getZ()) - z) < 0.01 && me(p -> p.getYaw()) == yaw, me(p -> p.getZ()) + " " + me(p -> p.getYaw()));
+            on(Freecam::toggle);
+            boolean swapped = game.computeOnClient(mc -> !Spectate.active && Freecam.active);
+            on(Freecam::toggle);
+            on(Spectate::toggle);
+            game.waitTicks(2);
+            game.runOnClient(mc -> mc.world.removeEntity(1_000_000, net.minecraft.entity.Entity.RemovalReason.DISCARDED));
+            game.waitTicks(3);
+            String next = camera.get();
+            game.runOnClient(mc -> mc.world.removeEntity(1_000_001, net.minecraft.entity.Entity.RemovalReason.DISCARDED));
+            game.waitTicks(3);
+            check("moves on when they leave, and stops after the last", swapped && next.equals(bob)
+                    && game.computeOnClient(mc -> !Spectate.active && mc.options.getPerspective().isFirstPerson()), swapped + " " + next);
+            input.pressKey(GLFW.GLFW_KEY_E);
+            game.waitTicks(3);
+            boolean inventory = game.computeOnClient(mc -> mc.currentScreen != null);
+            input.pressKey(ESC);
+            game.waitTicks(2);
+            input.pressKey(GLFW.GLFW_KEY_Q);
+            game.waitTicks(5);
+            check("E and Q work as usual again", inventory && serverMe(p -> p.getMainHandStack().isEmpty()), inventory);
         });
         section("hitboxes", () -> {
             arena();

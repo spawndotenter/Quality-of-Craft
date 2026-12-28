@@ -96,7 +96,7 @@ public final class Critical {
     }
 
     private static boolean shouldSendCrit(MinecraftClient client) {
-        if (!active || Freecam.active) return false;
+        if (!active || Spectate.away()) return false;
         ClientPlayerEntity player = client.player;
         if (player == null || player.isSpectator()) return false;
         if (client.isInSingleplayer()) return false; // singleplayer uses the forced path

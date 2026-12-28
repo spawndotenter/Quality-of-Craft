@@ -1,0 +1,150 @@
+package com.qualityofcraft;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.input.Input;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.entity.Entity;
+
+/** See what the players around you see, while your body stays put. In third person you look around them yourself. */
+public final class Spectate {
+    public static boolean active;
+
+    private static AbstractClientPlayerEntity target;
+    private static ClientPlayerEntity owner; // you
+    private static Input savedInput;
+    private static Perspective savedPerspective;
+    private static boolean orbiting;
+    private static float yaw, pitch; // of the camera, while orbiting
+
+    private Spectate() {}
+
+    public static void toggle() {
+        if (active) disable();
+        else enable();
+    }
+
+    private static void enable() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) {
+            Toast.say("Join a world first");
+            return;
+        }
+        List<AbstractClientPlayerEntity> others = others(client);
+        if (others.isEmpty()) {
+            Toast.say("No other players nearby");
+            return;
+        }
+        Freecam.disable();
+        owner = client.player;
+        target = others.stream().min(Comparator.comparingDouble(player -> player.squaredDistanceTo(owner))).get();
+        savedInput = owner.input;
+        owner.input = new Input(); // does nothing, so no walking or jumping
+        savedPerspective = client.options.getPerspective();
+        client.options.setPerspective(Perspective.FIRST_PERSON);
+        orbiting = false;
+        active = true;
+    }
+
+    public static void disable() {
+        if (!active) return;
+        active = false;
+        owner.input = savedInput;
+        MinecraftClient.getInstance().options.setPerspective(savedPerspective);
+        owner = null;
+        target = null;
+    }
+
+    /** Whether the camera is somewhere else, so clicks and the like shouldn't do anything. */
+    public static boolean away() {
+        return active || Freecam.active;
+    }
+
+    /** The game only knows about players close enough to be sent to you. Always in the same order. */
+    private static List<AbstractClientPlayerEntity> others(MinecraftClient client) {
+        List<AbstractClientPlayerEntity> others = new ArrayList<>(client.world.getPlayers());
+        others.removeIf(player -> player == client.player || player.isRemoved() || !player.isAlive());
+        others.sort(Comparator.comparing((AbstractClientPlayerEntity player) -> player.getNameForScoreboard(),
+                String.CASE_INSENSITIVE_ORDER).thenComparing(Entity::getUuid));
+        return others;
+    }
+
+    private static void step(MinecraftClient client, int direction) {
+        List<AbstractClientPlayerEntity> others = others(client);
+        if (others.isEmpty()) return;
+        int index = others.indexOf(target);
+        target = others.get(index < 0 ? 0 : Math.floorMod(index + direction, others.size()));
+    }
+
+    /** Q and E usually drop your item and open your inventory. Runs before the game gets to that. */
+    public static void beforeKeys(MinecraftClient client) {
+        if (!active) return;
+        presses(client.options.dropKey);
+        presses(client.options.inventoryKey);
+    }
+
+    private static int presses(KeyBinding key) {
+        int presses = 0;
+        while (key.wasPressed()) presses++;
+        return presses;
+    }
+
+    public static void tick(MinecraftClient client) {
+        int steps = presses(QualityOfCraft.spectateNextKey) - presses(QualityOfCraft.spectatePreviousKey);
+        if (!active) return;
+        if (client.player != owner) { // left the world, respawned or changed dimension
+            disable();
+            return;
+        }
+        if (target.isRemoved() || !target.isAlive()) {
+            if (others(client).isEmpty()) {
+                disable();
+                Toast.say("No other players nearby");
+                return;
+            }
+            step(client, 1);
+        }
+        if (steps != 0) step(client, steps);
+    }
+
+    /** Who the camera follows, asked every frame. */
+    public static Entity follow(Entity usual) {
+        if (!active) return usual;
+        boolean third = !MinecraftClient.getInstance().options.getPerspective().isFirstPerson();
+        if (third && !orbiting) { // start from where they're looking
+            yaw = target.getYaw();
+            pitch = target.getPitch();
+        }
+        orbiting = third;
+        return target;
+    }
+
+    public static float yaw(float usual) {
+        return active && orbiting ? yaw : usual;
+    }
+
+    public static float pitch(float usual) {
+        return active && orbiting ? pitch : usual;
+    }
+
+    /** Your mouse turns the camera instead of you, or nothing while you see through their eyes. */
+    public static void look(double dx, double dy) {
+        if (!orbiting) return;
+        yaw += (float) dx * 0.15f;
+        pitch = Math.max(-90f, Math.min(90f, pitch + (float) dy * 0.15f));
+    }
+
+    /** Whether this is the player whose eyes you're looking through. */
+    static boolean isEyes(Entity entity) {
+        return active && !orbiting && entity == target;
+    }
+
+    static String name() {
+        return target.getNameForScoreboard();
+    }
+}

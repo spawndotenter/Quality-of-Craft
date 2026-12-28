@@ -17,7 +17,7 @@ public final class Speed {
     }
 
     public static Vec3d apply(Entity entity, MovementType type, Vec3d movement) {
-        if (!active || Freecam.active || type != MovementType.SELF) return movement;
+        if (!active || Spectate.away() || type != MovementType.SELF) return movement;
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (entity != player || client.currentScreen != null) return movement;

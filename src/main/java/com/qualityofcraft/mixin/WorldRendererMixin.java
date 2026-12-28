@@ -1,8 +1,10 @@
 package com.qualityofcraft.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.qualityofcraft.Overlay;
+import com.qualityofcraft.Spectate;
 import com.qualityofcraft.XRay;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -10,6 +12,7 @@ import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.Handle;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockRenderView;
 import org.joml.Matrix4f;
@@ -32,6 +35,13 @@ public abstract class WorldRendererMixin {
     @Inject(method = "collectGizmos", at = @At("HEAD"))
     private void qoc$overlay(CallbackInfo ci) {
         Overlay.draw();
+    }
+
+    /** The game leaves you out when the camera follows someone else, but they can see you. */
+    @ModifyExpressionValue(method = "fillEntityRenderStates", at = @At(value = "INVOKE", ordinal = 3,
+            target = "Lnet/minecraft/client/render/Camera;getFocusedEntity()Lnet/minecraft/entity/Entity;"))
+    private Entity qoc$showYou(Entity followed) {
+        return Spectate.active ? MinecraftClient.getInstance().player : followed;
     }
 
     // The step that draws what shows through walls. Its lines would fade into the fog's color with distance.
