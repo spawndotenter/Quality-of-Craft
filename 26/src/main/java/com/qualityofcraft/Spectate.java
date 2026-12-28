@@ -111,7 +111,7 @@ public final class Spectate {
     public static boolean leaves(int key) {
         boolean leave = key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_LCONTROL
                 || key == InputConstants.KEY_RCONTROL; // Esc and either Ctrl
-        if (!leave || !active || Minecraft.getInstance().currentScreen != null) return false;
+        if (!leave || !active || ScreenAccess.get(Minecraft.getInstance()) != null) return false;
         disable();
         return true;
     }
