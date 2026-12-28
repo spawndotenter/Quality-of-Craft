@@ -1,6 +1,7 @@
 package com.qualityofcraft.mixin;
 
 import com.qualityofcraft.AutoStep;
+import com.qualityofcraft.Esp;
 import com.qualityofcraft.Freecam;
 import com.qualityofcraft.Hitboxes;
 import com.qualityofcraft.Jesus;
@@ -34,6 +35,19 @@ public abstract class EntityMixin {
     @Inject(method = "getPickRadius", at = @At("RETURN"), cancellable = true)
     private void qoc$hitbox(CallbackInfoReturnable<Float> cir) {
         cir.setReturnValue(Hitboxes.margin((Entity) (Object) this, cir.getReturnValue()));
+    }
+
+    /** ESP: the color of its outline. */
+    @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
+    private void qoc$outlineColor(CallbackInfoReturnable<Integer> cir) {
+        int color = Esp.color((Entity) (Object) this);
+        if (color >= 0) cir.setReturnValue(color);
+    }
+
+    /** ESP works from any distance. */
+    @Inject(method = "shouldRender(DDD)Z", at = @At("HEAD"), cancellable = true)
+    private void qoc$farAway(double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
+        if (Esp.shows((Entity) (Object) this)) cir.setReturnValue(true);
     }
 
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)

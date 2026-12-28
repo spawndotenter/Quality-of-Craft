@@ -2,10 +2,12 @@ package com.qualityofcraft.mixin;
 
 import com.qualityofcraft.AutoSwing;
 import com.qualityofcraft.Critical;
+import com.qualityofcraft.Esp;
 import com.qualityofcraft.KillAura;
 import com.qualityofcraft.PacketMine;
 import com.qualityofcraft.Spectate;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -35,6 +37,11 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true)
+    private void qoc$outline(Entity entity, CallbackInfoReturnable<Boolean> cir) {
+        if (Esp.shows(entity)) cir.setReturnValue(true);
+    }
+
     /** Uses the game's own attack, exactly as if you had clicked. */
     @Inject(method = "handleKeybinds", at = @At("TAIL"))
     private void qoc$autoSwing(CallbackInfo ci) {
@@ -54,6 +61,7 @@ public abstract class MinecraftMixin {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void qoc$attack(CallbackInfoReturnable<Boolean> cir) {
         if (Spectate.away()) {
+            Spectate.click((Minecraft) (Object) this);
             cir.setReturnValue(false);
         } else if (PacketMine.onAttack((Minecraft) (Object) this)) {
             cir.setReturnValue(true);
@@ -64,7 +72,9 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void qoc$use(CallbackInfo ci) {
-        if (Spectate.away()) ci.cancel();
+        if (!Spectate.away()) return;
+        Spectate.click((Minecraft) (Object) this);
+        ci.cancel();
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)

@@ -1,6 +1,7 @@
 package com.qualityofcraft.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.qualityofcraft.Freecam;
 import com.qualityofcraft.Spectate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** The hearts, armor bar and hotbar of the player you're spectating, in place of yours. */
+/** The hearts, armor bar and hotbar of the player you're spectating, in place of yours. And a crosshair for Freecam. */
 @Mixin(targets = Names.HUD)
 public abstract class HudMixin {
     @Unique private static final int WORN_UP = 12; // clear of the locator bar below, and the arrows on top of it
@@ -23,6 +24,13 @@ public abstract class HudMixin {
     @Inject(method = "getCameraPlayer", at = @At("RETURN"), cancellable = true)
     private void qoc$theirs(CallbackInfoReturnable<Player> cir) {
         if (Spectate.active) cir.setReturnValue(Spectate.shown());
+    }
+
+    /** To aim at the player you want to spectate. The game thinks you're in third person, which has none. */
+    @ModifyExpressionValue(method = "extractCrosshair", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"))
+    private boolean qoc$crosshair(boolean firstPerson) {
+        return firstPerson || Freecam.active;
     }
 
     /** Even if you're in creative yourself. */

@@ -4,4 +4,5 @@ package com.qualityofcraft.mixin;
 final class Names {
     static final String HUD = "net.minecraft.client.gui.Hud";
     static final String ENTITIES = "net.minecraft.client.renderer.extract.LevelExtractor"; // picks which ones to draw
+    static final String VISIBLE = "isEntityVisible"; // decides whether to skip one
 }

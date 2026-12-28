@@ -14,7 +14,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Draws Block ESP, ESP and Tracers, on top of everything else in the world. */
+/** Draws Block ESP and Tracers, on top of everything else in the world. */
 public final class Overlay {
     private static final float WIDTH = 2;
     private static final float START = 0.5f, NEAREST = 0.1f; // how far in front of the camera
@@ -37,27 +37,24 @@ public final class Overlay {
     public static void draw(Supplier<Gizmos.TemporaryCollection> start) {
         Minecraft client = Minecraft.getInstance();
         if (cannotDraw || client.level == null || client.player == null) return;
-        if (!BlockEsp.active && !Esp.active && !Tracers.active) return;
+        if (!BlockEsp.active && !Tracers.active) return;
         try (var scope = start.get()) {
             Camera camera = WorldAccess.camera(client);
             Vec3 eye = camera.position();
             Matrix4f toScreen = sway(client).rotate(camera.rotation().conjugate(new Quaternionf()));
             for (BlockEsp.Found found : BlockEsp.shown) {
-                Gizmos.cuboid(found.pos(), style(found.mark().color)).setAlwaysOnTop();
-                if (found.mark().tracer) line(eye, toScreen, Vec3.atCenterOf(found.pos()), found.mark().color);
+                Gizmos.cuboid(found.pos(), style(found.mark().rgb())).setAlwaysOnTop();
+                if (found.mark().tracer) line(eye, toScreen, Vec3.atCenterOf(found.pos()), found.mark().rgb());
             }
-            if (!Esp.active && !Tracers.active) return;
+            if (!Tracers.active) return;
             for (Entity entity : client.level.entitiesForRendering()) {
                 if (entity == client.player || entity.isRemoved() || Spectate.isEyes(entity)) continue;
-                String id = Hitboxes.id(entity.getType());
-                Marks.Mark box = Esp.active ? Esp.marks.all.get(id) : null;
-                Marks.Mark line = Tracers.active ? Tracers.marks.all.get(id) : null;
-                if (box == null && line == null) continue;
+                Marks.Mark mark = Tracers.marks.all.get(Hitboxes.id(entity.getType()));
+                if (mark == null) continue;
                 Vec3 pos = entity.getPosition(camera.getCameraEntityPartialTicks(client.getDeltaTracker())); // smooth between ticks
                 AABB hitbox = entity.getBoundingBox().move(
                         pos.x - entity.getX(), pos.y - entity.getY(), pos.z - entity.getZ());
-                if (box != null) Gizmos.cuboid(hitbox, style(box.color)).setAlwaysOnTop();
-                if (line != null) line(eye, toScreen, hitbox.getCenter(), line.color);
+                line(eye, toScreen, hitbox.getCenter(), mark.rgb());
             }
         } catch (LinkageError | RuntimeException e) { // no highlights is better than a crash
             cannotDraw = true;

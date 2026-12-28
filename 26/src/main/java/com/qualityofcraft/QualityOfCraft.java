@@ -103,15 +103,21 @@ public class QualityOfCraft implements ClientModInitializer {
         spectateNextKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.spectate_next", InputConstants.KEY_E, category));
         Config.load();
+        Updates.check(MenuScreen.versionOf("quality_of_craft"));
         Profiles.find();
         XRay.register();
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
         Draw.belowToast();
-        // Round button in the top right of the title screen and pause menu
+        // Round button in the top right of the title screen and pause menu, and next to it whether there's a new version
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen || screen instanceof PauseScreen) {
                 Screens.getWidgets(screen).add(
                         new MenuButton(screen, width - MenuButton.SIZE - 8, 8));
+            }
+            if (screen instanceof TitleScreen) {
+                NewsButton news = new NewsButton(width - MenuButton.SIZE - 16, 9);
+                Screens.getWidgets(screen).add(news);
+                ScreenEvents.afterTick(screen).register(open -> news.update());
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

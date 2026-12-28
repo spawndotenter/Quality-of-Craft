@@ -165,6 +165,22 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("new version", () -> {
+                String page = "<script src='/three-v9.9.9.js'></script><!-- v8.0.0 --><p>For v1.21.11 and Minecraft version 26.4.1</p>"
+                        + "<a href='#'>Pre-Release 3 1.21.11 v5.0.0</a> <h2>Version <b>1.2.1</b></h2> <a href='quality-of-craft-1.3.2-mc26.4.jar'>get</a>";
+                String found = java.util.Arrays.toString(Updates.newest(page));
+                check("finds the newest version on a page", found.equals("[1, 3, 2]") && Updates.newest("<p>For Minecraft v26.4.1</p>") == null
+                        && java.util.Arrays.toString(Updates.newest("{ version :  v1.4 , x")).equals("[1, 4, 0]"), found);
+                int[] v = {1, 3, 1};
+                check("knows which is newer", Updates.isNewer(v, "1.3.0") && Updates.isNewer(v, "1.2.9-pre.3") && Updates.isNewer(v, "1.3.1-pre.3")
+                        && !Updates.isNewer(v, "1.3.1") && !Updates.isNewer(v, "1.4.0-pre.4") && !Updates.isNewer(v, "1.10.0"), "");
+                game.waitTicks(60);
+                check("nothing newer than this one", !Updates.available, "");
+                Updates.check("1.2.0"); // as if this were an old one, asking the real places
+                for (int i = 0; i < 40 && !Updates.available; i++) game.waitTicks(20);
+                check("an old version hears about the new one", Updates.available, "");
+                on(() -> Updates.available = false);
+            });
             section("menu key", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
@@ -341,6 +357,28 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(40);
         int width = game.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
         game.takeScreenshot("title");
+        String[] opened = {""};
+        var usual = Updates.browser;
+        on(() -> {
+            Updates.available = false;
+            Updates.browser = page -> opened[0] += page;
+        });
+        game.waitTicks(2);
+        clickGui(width - 80, 20);
+        String before = opened[0];
+        on(() -> Updates.available = true);
+        game.waitTicks(2);
+        game.takeScreenshot("title-news");
+        clickGui(width - 80, 20);
+        check("the new version link opens the page", before.isEmpty() && opened[0].equals("https://spawndotenter.men/QoC"), before + " " + opened[0]);
+        on(() -> Config.legacyMenu = true);
+        game.waitTicks(2);
+        game.takeScreenshot("title-news-dark");
+        on(() -> {
+            Config.legacyMenu = false;
+            Updates.available = false;
+            Updates.browser = usual;
+        });
         clickGui(width - 20, 20);
         check("round button opens the menu", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen),
                 String.valueOf((Object) game.computeOnClient(mc -> String.valueOf(ScreenAccess.get(mc)))));
@@ -513,6 +551,51 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(3);
             if (!dedicated) game.takeScreenshot("freecam");
         });
+        section("click to spectate", () -> {
+            arena();
+            // Alice is close, bob is far behind her, and carol is behind a wall
+            run("fill 10 100 -3 10 104 3 stone");
+            game.runOnClient(mc -> {
+                double[][] spots = {{0.5, 6.5}, {0.5, 40.5}, {14.5, 0.5}};
+                String[] names = {"Alice", "bob", "carol"};
+                for (int i = 0; i < 3; i++) {
+                    var fake = new net.minecraft.client.player.RemotePlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[i]));
+                    fake.setId(1_000_000 + i);
+                    fake.snapTo(spots[i][0], 100, spots[i][1], 180, 0);
+                    mc.level.addEntity(fake);
+                }
+            });
+            game.waitTicks(3);
+            StringBuilder got = new StringBuilder();
+            float[] yaws = {0, -90, 90, 0};
+            for (int i = 0; i < yaws.length; i++) {
+                float yaw = yaws[i];
+                boolean second = i == 3; // from up high, past Alice
+                on(Freecam::toggle);
+                on(() -> {
+                    Freecam.yaw = yaw;
+                    Freecam.pitch = second ? (float) Math.toDegrees(Math.atan2(4, 40)) : 0;
+                    Freecam.x = 0.5;
+                    Freecam.y = second ? 105 : 101;
+                    Freecam.z = 0.5;
+                });
+                game.waitTicks(3);
+                if (i == 0 && !dedicated) game.takeScreenshot("click-aim");
+                input.pressMouse(i == 1 ? GLFW.GLFW_MOUSE_BUTTON_RIGHT : LEFT);
+                game.waitTicks(3);
+                String now = game.computeOnClient(mc -> Spectate.active ? Spectate.label() : Freecam.active ? "freecam" : "nothing");
+                got.append(now).append(' ');
+                if (i == 0 && !dedicated) game.takeScreenshot("click-done");
+                on(() -> { Spectate.disable(); Freecam.disable(); });
+                game.waitTicks(2);
+            }
+            check("clicking a player in Freecam", got.toString().equals("Alice (1/3) carol (3/3) freecam bob (2/3) ")
+                    && game.computeOnClient(mc -> mc.options.getCameraType().isFirstPerson()), got);
+            game.runOnClient(mc -> {
+                for (int i = 0; i < 3; i++) mc.level.removeEntity(1_000_000 + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            });
+        });
         section("fly", () -> {
             arena();
             on(Fly::toggle);
@@ -597,6 +680,25 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(60);
         int blocks = game.computeOnClient(mc -> BlockEsp.shown.size());
         game.takeScreenshot("highlights");
+        String glow = game.computeOnClient(mc -> {
+            StringBuilder got = new StringBuilder();
+            for (var entity : mc.level.entitiesForRendering()) {
+                if (mc.shouldEntityAppearGlowing(entity)) got.append(Hitboxes.id(entity.getType())).append(' ')
+                        .append(Integer.toHexString(entity.getTeamColor())).append(' ');
+            }
+            return got.toString();
+        });
+        check("ESP outlines what's picked", glow.contains("cow 55ff55") && glow.contains("husk ff5555") && !glow.contains("player"), glow);
+        // A cow in a cave that can't be seen into, so the game doesn't draw what's in there
+        run("fill -16 48 0 31 61 47 stone", "fill -16 62 0 31 75 47 stone", "fill -16 76 0 31 89 47 stone", "fill -16 90 0 31 95 47 stone",
+                "fill 5 70 21 10 73 26 air", "summon cow 8 70 24 {NoAI:1b,Silent:1b}");
+        look(-17.7f, 51.5f);
+        on(() -> { BlockEsp.toggle(); Tracers.toggle(); });
+        game.waitTicks(60);
+        game.takeScreenshot("esp-cave");
+        on(() -> { BlockEsp.toggle(); Tracers.toggle(); });
+        run("fill -16 48 0 31 61 47 air", "fill -16 62 0 31 75 47 air", "fill -16 76 0 31 89 47 air", "fill -16 90 0 31 95 47 air");
+        look(0, -5);
         run("setblock 3 102 7 stone", "setblock 2 105 5 diamond_ore", "setblock 1 105 5 diamond_ore");
         game.waitTicks(60);
         int after = game.computeOnClient(mc -> BlockEsp.shown.size());
@@ -623,8 +725,17 @@ public class PlayTest implements FabricClientGameTest {
         game.takeScreenshot("block-search");
         clickMenu(257, 73); // its color
         clickMenu(272, 74); // the fifth swatch
-        clickMenu(364, 133);
+        clickMenu(364, 157);
+        clickMenu(364, 133); // rainbow
+        game.waitTicks(5);
         game.takeScreenshot("block-color");
+        String rainbow = game.computeOnClient(mc -> {
+            Marks.Mark mark = BlockEsp.marks.all.get("minecraft:gold_ore");
+            Marks again = new Marks(BlockEsp.marks.save());
+            return mark.rainbow + " " + (mark.rgb() != mark.color) + " " + again.all.get("minecraft:gold_ore").rainbow + " " + BlockEsp.marks.save();
+        });
+        check("rainbow", rainbow.startsWith("true true true ") && rainbow.contains("gold_ore=155FFFF+"), rainbow);
+        clickMenu(272, 74); // picking a color ends it
         check("picking a block, its color and tracer", game.computeOnClient(mc -> BlockEsp.marks.save())
                 .contains("gold_ore=55FFFF+"), game.computeOnClient(mc -> BlockEsp.marks.save()));
         on(() -> {
