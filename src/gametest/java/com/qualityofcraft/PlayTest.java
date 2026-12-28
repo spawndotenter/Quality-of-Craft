@@ -164,6 +164,51 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("menu key", () -> {
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                clickMenu(50, 75);
+                clickMenu(364, 219);
+                game.takeScreenshot("menu-key-listening");
+                input.pressKey(G); // Speed's
+                game.waitTicks(1);
+                game.takeScreenshot("menu-key-taken");
+                boolean taken = game.computeOnClient(mc -> QualityOfCraft.openKey.getBoundKeyTranslationKey()).equals("key.keyboard.grave.accent");
+                clickMenu(364, 219);
+                input.pressKey(ESC);
+                game.waitTicks(1);
+                boolean kept = game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen
+                        && QualityOfCraft.openKey.getBoundKeyTranslationKey().equals("key.keyboard.grave.accent"));
+                clickMenu(364, 219);
+                input.pressKey(GLFW.GLFW_KEY_M);
+                game.waitTicks(1);
+                game.takeScreenshot("menu-key-new");
+                clickMenu(50, 47);
+                game.takeScreenshot("dark-mode");
+                input.pressKey(GLFW.GLFW_KEY_M);
+                game.waitTicks(2);
+                boolean closes = game.computeOnClient(mc -> mc.currentScreen == null);
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                boolean old = game.computeOnClient(mc -> mc.currentScreen == null);
+                input.pressKey(GLFW.GLFW_KEY_M);
+                game.waitTicks(2);
+                boolean opens = game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen);
+                check("the menu's key can be changed", taken && kept && closes && old && opens,
+                        taken + " " + kept + " " + closes + " " + old + " " + opens);
+                clickMenu(50, 20);
+                openSettings(16);
+                clickMenu(340, 101);
+                clickMenu(331, 25); // where All used to be
+                check("no All for blocks", game.computeOnClient(mc -> BlockEsp.marks.all.size()) == 2, "");
+                game.takeScreenshot("blocks-no-all");
+                for (int i = 0; i < 3; i++) input.pressKey(ESC);
+                game.waitTicks(2);
+                on(() -> {
+                    QualityOfCraft.openKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.grave.accent"));
+                    net.minecraft.client.option.KeyBinding.updateKeysByCode();
+                });
+            });
             section("profiles", this::profiles);
             section("looks", this::looks);
             section("fog", () -> { // under water, where fog is thickest
@@ -676,13 +721,13 @@ public class PlayTest implements FabricClientGameTest {
         clickMenu(389, 101);
         double stepped = game.computeOnClient(mc -> Config.moveSpeed);
         clickMenu(50, 75);
-        clickMenu(364, 213);
+        clickMenu(364, 195);
         game.takeScreenshot("no-limits");
         clickMenu(50, 20);
         clickMenu(403, 32);
         double free = typeSpeed("250"), top = typeSpeed("99999");
         clickMenu(50, 75);
-        clickMenu(364, 213);
+        clickMenu(364, 195);
         double back = game.computeOnClient(mc -> Config.moveSpeed);
         check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
                 limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
@@ -712,23 +757,23 @@ public class PlayTest implements FabricClientGameTest {
         on(() -> now += 5000);
         game.waitTicks(1);
         for (int i = 0; i < 3; i++) clickMenu(409, 21);
-        clickMenu(271, 99); // close: Fade, which plays once
+        clickMenu(271, 95); // close: Fade, which plays once
         on(() -> now += 250);
         game.waitTicks(2);
         game.takeScreenshot("config-preview");
         on(() -> now += 5000);
         game.waitTicks(2);
-        for (int i = 0; i < 2; i++) clickMenu(319, 75);
+        for (int i = 0; i < 2; i++) clickMenu(319, 71);
         check("picking animations and times", game.computeOnClient(mc -> mc.currentScreen instanceof MenuScreen
                 && Config.openAnimation.equals("zoom") && Config.openMs == 800
                 && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
                 game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
-        clickMenu(364, 131);
+        clickMenu(364, 121);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurrinessValue() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 131);
-        clickMenu(271, 183);
-        for (int i = 0; i < 5; i++) clickMenu(409, 159);
+        clickMenu(364, 121);
+        clickMenu(271, 168);
+        for (int i = 0; i < 5; i++) clickMenu(409, 145);
         check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
                 game.computeOnClient(mc -> Config.blurMs));
         on(() -> now += 5000);
@@ -1091,11 +1136,17 @@ public class PlayTest implements FabricClientGameTest {
             check("flying only goes down with Shift", y > 100.2 && later == y && down < later - 0.5, y + " " + later + " " + down);
             on(Fly::toggle);
             arena();
+            on(() -> ToggleSneak.active = false);
+            game.waitTicks(5);
             run("summon pig 0.5 100 3.5 {NoAI:1b,Silent:1b,equipment:{saddle:{id:saddle}}}", "ride @p mount @e[type=pig,limit=1]");
+            on(() -> ToggleSneak.active = true);
             game.waitTicks(20);
             check("doesn't throw you off what you ride", serverMe(p -> p.hasVehicle()) && me(p -> p.hasVehicle()), "");
             run("ride @p dismount");
             check("and goes on after", sneaking.get(), "");
+            server.runOnServer(s -> s.getPlayerManager().getPlayerList().get(0).setSneaking(false));
+            game.waitTicks(15);
+            check("reminds a server that forgot", sneaking.get(), "");
             on(() -> ToggleSneak.active = false);
             check("stands up again", !sneaking.get(), "");
         });

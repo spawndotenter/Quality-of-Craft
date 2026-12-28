@@ -94,6 +94,7 @@ public class MenuScreen extends Screen {
     private Setting typing; // the number being typed in, or null
     private String typed = "";
     private boolean listening; // waiting for a new keybind
+    private String takenBy; // the module that already has the key picked for the menu
     // The Profiles tab
     private static final int PROFILE_Y = 42, PROFILE_ROW = 30;
     private static float profileScroll;
@@ -344,7 +345,7 @@ public class MenuScreen extends Screen {
         }
         button(ctx, "<", 124, 16, 18, mx, my);
         textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, ink());
-        button(ctx, "All", 306, 16, 50, mx, my);
+        if (!picked.blocks) button(ctx, "All", 306, 16, 50, mx, my); // every block at once is only a mess
         button(ctx, "None", 362, 16, 56, mx, my);
         box(ctx, 124, 40, 294, 18, pink());
         box(ctx, 125, 41, 292, 16, Shade.FIELD.get());
@@ -382,7 +383,7 @@ public class MenuScreen extends Screen {
         List<Entry> list = found();
         if (inside(mx, my, 124, 16, 18, 18)) {
             openPicker(false);
-        } else if (inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
+        } else if (!picked.blocks && inside(mx, my, 306, 16, 50, 18)) { // all or none of what the search shows
             for (Entry entry : list) picked.set(entry.id, true);
             Config.save();
         } else if (inside(mx, my, 362, 16, 56, 18)) {
@@ -563,19 +564,24 @@ public class MenuScreen extends Screen {
         text(ctx, "Opening animation", 126, 17, 1f, pale());
         if (!Config.openAnimation.equals("instant")) time(ctx, Config.openMs, 12, mx, my);
         animations(ctx, Config.openAnimation, 35, mx, my);
-        text(ctx, "Closing animation", 126, 71, 1f, pale());
-        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 66, mx, my);
-        animations(ctx, Config.closeAnimation, 89, mx, my);
+        text(ctx, "Closing animation", 126, 67, 1f, pale());
+        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 62, mx, my);
+        animations(ctx, Config.closeAnimation, 85, mx, my);
 
-        text(ctx, "Blur the background", 126, 127, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 122, 108, mx, my);
-        textFit(ctx, "No limits on module settings", 126, 209, 1f, 178, pale());
-        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 204, 108, mx, my);
+        text(ctx, "Blur the background", 126, 117, 1f, pale());
+        button(ctx, Config.blur ? "ON" : "OFF", 310, 112, 108, mx, my);
+        textFit(ctx, "No limits on module settings", 126, 191, 1f, 178, pale());
+        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 186, 108, mx, my);
+        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 215, 1f, 178, pale());
+        button(ctx, "", 310, 210, 108, mx, my);
+        if (listening) textFit(ctx, "...", 316, 215, 1f, 96, ink());
+        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 215, 1f, 96, ink());
+        else keyName(ctx, QualityOfCraft.openKey, 316, 215);
         if (!Config.blur) return;
-        text(ctx, "Blur animation", 126, 155, 1f, pale());
-        if (Config.blurFade) time(ctx, Config.blurMs, 150, mx, my);
-        option(ctx, "Instant", optionX(0), 173, !Config.blurFade, mx, my);
-        option(ctx, "Fade in", optionX(1), 173, Config.blurFade, mx, my);
+        text(ctx, "Blur animation", 126, 141, 1f, pale());
+        if (Config.blurFade) time(ctx, Config.blurMs, 136, mx, my);
+        option(ctx, "Instant", optionX(0), 158, !Config.blurFade, mx, my);
+        option(ctx, "Fade in", optionX(1), 158, Config.blurFade, mx, my);
     }
 
     private static int optionX(int i) {
@@ -611,11 +617,13 @@ public class MenuScreen extends Screen {
     }
 
     private void configClick(int mx, int my) {
+        listening = false;
+        takenBy = null;
         for (int i = 0; i < MenuAnimation.NAMES.length; i++) { // picking one shows what it looks like
             if (inside(mx, my, optionX(i), 35, 94, 20)) {
                 Config.openAnimation = MenuAnimation.NAMES[i];
                 animation.open();
-            } else if (inside(mx, my, optionX(i), 89, 94, 20)) {
+            } else if (inside(mx, my, optionX(i), 85, 94, 20)) {
                 Config.closeAnimation = MenuAnimation.NAMES[i];
                 animation.previewClose();
             }
@@ -624,18 +632,20 @@ public class MenuScreen extends Screen {
             Config.openMs = Config.clampTime(Config.openMs + timeStep(mx, my, 12));
         }
         if (!Config.closeAnimation.equals("instant")) {
-            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 66));
+            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 62));
         }
-        if (inside(mx, my, 310, 204, 108, 18)) {
+        if (inside(mx, my, 310, 210, 108, 18)) {
+            listening = true;
+        } else if (inside(mx, my, 310, 186, 108, 18)) {
             Config.noLimits = !Config.noLimits;
             Setting.limitAll(); // turning it off brings everything back in range
-        } else if (inside(mx, my, 310, 122, 108, 18)) {
+        } else if (inside(mx, my, 310, 112, 108, 18)) {
             Config.blur = !Config.blur;
         } else if (Config.blur) {
-            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 150));
-            if (inside(mx, my, optionX(0), 173, 94, 20)) {
+            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 136));
+            if (inside(mx, my, optionX(0), 158, 94, 20)) {
                 Config.blurFade = false;
-            } else if (inside(mx, my, optionX(1), 173, 94, 20)) {
+            } else if (inside(mx, my, optionX(1), 158, 94, 20)) {
                 Config.blurFade = true;
                 animation.openBlur();
             }
@@ -832,7 +842,7 @@ public class MenuScreen extends Screen {
             box(ctx, x - 2, HUE_Y - 2, 5, 14, chosen());
         }
 
-        textFit(ctx, "Legacy menu", 126, 221, 1f, 70, pale());
+        textFit(ctx, "Dark mode", 126, 221, 1f, 70, pale());
         button(ctx, Config.legacyMenu ? "ON" : "OFF", 200, 216, 60, mx, my);
         button(ctx, "Reset theme", 318, 216, 100, mx, my);
     }
@@ -1140,9 +1150,13 @@ public class MenuScreen extends Screen {
             textFit(ctx, "Press a key...", 296, ky + 5, 1f, 98, ink());
             textFit(ctx, "Esc removes the keybind", 126, ky + 25, 1f, 290, muted());
         } else {
-            Text key = Theme.apply(moduleKey(module).getBoundKeyLocalizedText().copy(), Config.font);
-            ctx.drawText(textRenderer, key, 296, ky + 5, faded(ink()), Config.legacyMenu);
+            keyName(ctx, moduleKey(module), 296, ky + 5);
         }
+    }
+
+    private void keyName(DrawContext ctx, KeyBinding key, int x, int y) {
+        Text name = Theme.apply(key.getBoundKeyLocalizedText().copy(), Config.font);
+        ctx.drawText(textRenderer, name, x, y, faded(ink()), Config.legacyMenu);
     }
 
     private void description(DrawContext ctx, String a, String b, String c) {
@@ -1285,9 +1299,18 @@ public class MenuScreen extends Screen {
 
     private void bind(KeyInput key) {
         listening = false;
-        if (QualityOfCraft.openKey.matchesKey(key)) return; // keep the menu key free
-        moduleKey(module).setBoundKey(
-                key.key() == 256 ? InputUtil.UNKNOWN_KEY : InputUtil.fromKeyCode(key)); // 256 = Esc
+        KeyBinding binding = tab == CONFIG ? QualityOfCraft.openKey : moduleKey(module);
+        if (tab == CONFIG) {
+            if (key.key() == 256) return; // Esc: the menu always needs a key
+            for (int i = 0; i < MODULE_COUNT; i++) {
+                if (!moduleKey(i).matchesKey(key)) continue;
+                takenBy = MODULES[i];
+                return;
+            }
+        } else if (QualityOfCraft.openKey.matchesKey(key)) {
+            return; // keep the menu key free
+        }
+        binding.setBoundKey(key.key() == 256 ? InputUtil.UNKNOWN_KEY : InputUtil.fromKeyCode(key)); // Esc removes it
         KeyBinding.updateKeysByCode();
         MinecraftClient.getInstance().options.write();
     }
@@ -1324,6 +1347,7 @@ public class MenuScreen extends Screen {
                     openProfile(null);
                     settingsOpen = false;
                     listening = false;
+                    takenBy = null;
                     return true;
                 }
             }
