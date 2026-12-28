@@ -714,7 +714,7 @@ public class PlayTest implements FabricClientGameTest {
         input.pressKey(MENU);
         game.waitTicks(2);
         clickMenu(50, 20);
-        input.scroll(20);
+        input.scroll(40);
         game.waitTicks(1);
         clickMenu(403, 32); // Speed's settings
         double limited = typeSpeed("250"), exact = typeSpeed("7.25");
