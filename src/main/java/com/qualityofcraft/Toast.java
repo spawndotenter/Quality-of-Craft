@@ -28,6 +28,10 @@ public final class Toast {
         since = System.nanoTime();
     }
 
+    static void clear() {
+        message = null;
+    }
+
     /** These can come up while the menu is open, so it shows them too. */
     static boolean isSaying() {
         return message != null && key == null;

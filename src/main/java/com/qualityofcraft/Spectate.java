@@ -48,6 +48,7 @@ public final class Spectate {
         savedPerspective = client.options.getPerspective();
         client.options.setPerspective(Perspective.FIRST_PERSON);
         orbiting = false;
+        Toast.clear();
         active = true;
     }
 
