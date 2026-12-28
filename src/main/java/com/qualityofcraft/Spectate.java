@@ -117,7 +117,7 @@ public final class Spectate {
         if (!active) return usual;
         boolean third = !MinecraftClient.getInstance().options.getPerspective().isFirstPerson();
         if (third && !orbiting) { // start from where they're looking
-            yaw = target.getYaw();
+            yaw = target.getHeadYaw();
             pitch = target.getPitch();
         }
         orbiting = third;

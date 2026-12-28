@@ -1202,6 +1202,8 @@ public class PlayTest implements FabricClientGameTest {
                             new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), i == 0 ? "Alice" : "bob"));
                     fake.setId(1_000_000 + i);
                     fake.refreshPositionAndAngles(i == 0 ? 0.5 : 8.5, 100, i == 0 ? 6.5 : 0.5, i == 0 ? 180 : 90, 10);
+                    fake.setHeadYaw(fake.getYaw());
+                    fake.lastHeadYaw = fake.getYaw();
                     mc.world.addEntity(fake);
                 }
             });
@@ -1243,7 +1245,7 @@ public class PlayTest implements FabricClientGameTest {
             input.pressKey(GLFW.GLFW_KEY_F5);
             game.waitTicks(3);
             String front = camera.get();
-            check("F5 lets you look around", still.equals(bob) && behind.equals("12.5 0.5 90") && orbit.endsWith(" 30") && front.endsWith(" 210"),
+            check("F5 lets you look around", still.equals(bob) && behind.equals("12.4 0.5 90") && orbit.endsWith(" 30") && front.endsWith(" 210"),
                     still + " / " + behind + " / " + orbit + " / " + front);
             input.holdKeyFor(W, 10);
             input.pressMouse(LEFT);
