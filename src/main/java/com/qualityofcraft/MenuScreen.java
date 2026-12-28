@@ -54,6 +54,8 @@ public class MenuScreen extends Screen {
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
+    private static final String NEWS = "New version available";
+    private static final int BLUE = 0xFF55AAFF;
 
     private static String version() {
         String version = versionOf("quality_of_craft");
@@ -62,7 +64,12 @@ public class MenuScreen extends Screen {
                 + versionOf("minecraft") + " v" + version.substring(0, pre);
     }
 
-    private static String versionOf(String mod) {
+    /** Whether that's where the mouse is. */
+    private boolean onNews(double x, double y) {
+        return Updates.available && x >= 3 && x < 7 + textRenderer.getWidth(Theme.text(NEWS)) && y >= height - 25 && y < height - 12;
+    }
+
+    static String versionOf(String mod) {
         return FabricLoader.getInstance().getModContainer(mod)
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
     }
@@ -245,6 +252,11 @@ public class MenuScreen extends Screen {
         ctx.getMatrices().popMatrix();
 
         ctx.drawText(textRenderer, Theme.text(VERSION), 5, height - 11, faded(WHITE), true); // bottom left of the screen
+        if (Updates.available) {
+            Text news = Theme.text(NEWS);
+            if (onNews(mouseX, mouseY)) ctx.fill(5, height - 14, 5 + textRenderer.getWidth(news), height - 13, faded(BLUE));
+            ctx.drawText(textRenderer, news, 5, height - 23, faded(BLUE), true);
+        }
 
         // Back arrow, top left of the screen
         for (int i = 0; i < 12; i++) {
@@ -1348,6 +1360,10 @@ public class MenuScreen extends Screen {
         if (click.button() == 0) {
             layout();
             double sx = click.x(), sy = click.y();
+            if (onNews(sx, sy)) {
+                Updates.browser.accept(Updates.PAGE);
+                return true;
+            }
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
                 if (settingsOpen && picking && coloring != null) {
                     coloring = null;

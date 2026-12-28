@@ -110,6 +110,7 @@ public class QualityOfCraft implements ClientModInitializer {
         spectateNextKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.spectate_next", 69, category));
         Config.load();
+        Updates.check(MenuScreen.versionOf("quality_of_craft"));
         Profiles.find();
         XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);

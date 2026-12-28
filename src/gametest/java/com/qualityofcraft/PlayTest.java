@@ -166,6 +166,46 @@ public class PlayTest implements FabricClientGameTest {
             newModules(false);
             section("config tab", this::configTab);
             section("limits", this::limits);
+            section("new version", () -> {
+                String page = "<script src='/three-v9.9.9.js'></script><!-- v8.0.0 --><p>For v1.21.11 and Minecraft version 26.4.1</p>"
+                        + "<a href='#'>Pre-Release 3 1.21.11 v5.0.0</a> <h2>Version <b>1.2.1</b></h2> <a href='quality-of-craft-1.3.2-mc26.4.jar'>get</a>";
+                String found = java.util.Arrays.toString(Updates.newest(page));
+                check("finds the newest version on a page", found.equals("[1, 3, 2]") && Updates.newest("<p>For Minecraft v26.4.1</p>") == null
+                        && java.util.Arrays.toString(Updates.newest("{ version :  v1.4 , x")).equals("[1, 4, 0]"), found);
+                int[] v = {1, 3, 1};
+                check("knows which is newer", Updates.isNewer(v, "1.3.0") && Updates.isNewer(v, "1.2.9-pre.3") && Updates.isNewer(v, "1.3.1-pre.3")
+                        && !Updates.isNewer(v, "1.3.1") && !Updates.isNewer(v, "1.4.0-pre.4") && !Updates.isNewer(v, "1.10.0"), "");
+                game.waitTicks(60);
+                check("nothing newer than this one", !Updates.available, "");
+                Updates.check("1.2.0"); // as if this were an old one, asking the real places
+                for (int i = 0; i < 40 && !Updates.available; i++) game.waitTicks(20);
+                check("an old version hears about the new one", Updates.available, "");
+                String[] opened = {""};
+                var usual = Updates.browser;
+                on(() -> {
+                    Updates.available = false;
+                    Updates.browser = uri -> opened[0] += uri;
+                });
+                input.pressKey(MENU);
+                game.waitTicks(2);
+                double scale = game.computeOnClient(mc -> (double) mc.getWindow().getScaleFactor());
+                int bottom = game.computeOnClient(mc -> mc.getWindow().getScaledHeight());
+                input.setCursorPos(40 * scale, (bottom - 18) * scale);
+                input.pressMouse(LEFT);
+                String before = opened[0];
+                on(() -> Updates.available = true);
+                game.waitTicks(2);
+                game.takeScreenshot("new-version");
+                input.pressMouse(LEFT);
+                game.waitTicks(1);
+                check("clicking it opens the page", before.isEmpty() && opened[0].equals("https://spawndotenter.men/QoC"), opened[0]);
+                on(() -> {
+                    Updates.available = false;
+                    Updates.browser = usual;
+                });
+                input.pressKey(MENU);
+                game.waitTicks(2);
+            });
             section("menu key", () -> {
                 input.pressKey(MENU);
                 game.waitTicks(2);
