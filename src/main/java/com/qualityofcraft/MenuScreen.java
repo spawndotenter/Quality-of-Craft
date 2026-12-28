@@ -42,13 +42,13 @@ public class MenuScreen extends Screen {
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
-        "LONG JUMP", "JUMP POWER"};
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
-            LONG_JUMP = 19, JUMP_POWER = 20;
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21;
 
     static final int MODULE_COUNT = MODULES.length;
 
@@ -960,6 +960,7 @@ public class MenuScreen extends Screen {
             case ESP: return Esp.active;
             case LONG_JUMP: return LongJump.active;
             case JUMP_POWER: return JumpPower.active;
+            case ANTI_HUNGER: return AntiHunger.active;
             default: return Fly.active;
         }
     }
@@ -986,6 +987,7 @@ public class MenuScreen extends Screen {
             case ESP: Esp.toggle(); break;
             case LONG_JUMP: LongJump.toggle(); break;
             case JUMP_POWER: JumpPower.toggle(); break;
+            case ANTI_HUNGER: AntiHunger.toggle(); break;
             default: Fly.toggle(); break;
         }
     }
@@ -1012,6 +1014,7 @@ public class MenuScreen extends Screen {
             case ESP: return QualityOfCraft.espKey;
             case LONG_JUMP: return QualityOfCraft.longJumpKey;
             case JUMP_POWER: return QualityOfCraft.jumpPowerKey;
+            case ANTI_HUNGER: return QualityOfCraft.antiHungerKey;
             default: return QualityOfCraft.flyKey;
         }
     }
@@ -1097,6 +1100,13 @@ public class MenuScreen extends Screen {
         } else if (module == JUMP_POWER) {
             description(ctx, "Jump this many times higher than normal.",
                     "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
+        } else if (module == ANTI_HUNGER) {
+            description(ctx, "Lose hunger slower by not telling the",
+                    "server about these. Healing, fighting", "and mining still make you hungry.");
+            textFit(ctx, "Hide sprinting", 126, 97, 1f, 150, ink());
+            button(ctx, Config.hungerSprint ? "ON" : "OFF", 290, 92, 108, mx, my);
+            textFit(ctx, "Hide touching ground", 126, 121, 1f, 150, ink());
+            button(ctx, Config.hungerGround ? "ON" : "OFF", 290, 116, 108, mx, my);
         } else {
             if (Config.flyLegacy) {
                 description(ctx, "Legacy fly: the plain old module.",
@@ -1229,6 +1239,12 @@ public class MenuScreen extends Screen {
             Config.xrayLiquids = !Config.xrayLiquids;
             Config.save();
             if (XRay.active) XRay.rebuild();
+        } else if (module == ANTI_HUNGER && inside(mx, my, 290, 92, 108, 18)) {
+            Config.hungerSprint = !Config.hungerSprint;
+            Config.save();
+        } else if (module == ANTI_HUNGER && inside(mx, my, 290, 116, 108, 18)) {
+            Config.hungerGround = !Config.hungerGround;
+            Config.save();
         } else if (module == HITBOXES && inside(mx, my, 290, 116, 108, 18)) {
             pick(HITBOX_PICKS);
         } else if (module >= BLOCK_ESP && module <= ESP && inside(mx, my, 290, 92, 108, 18)) {

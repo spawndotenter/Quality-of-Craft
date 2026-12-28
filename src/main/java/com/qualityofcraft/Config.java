@@ -27,6 +27,7 @@ public final class Config {
     public static int totemHealth = 10;     // half hearts
     public static boolean totemElytra = true, totemFall = true, totemExplosion = true;
     public static double longJump = 2, jumpPower = 2; // times a normal jump
+    public static boolean hungerSprint = true, hungerGround = true; // what Anti-Hunger keeps from the server
     public static int auraTargets = 1; // attacked at once
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
@@ -84,6 +85,8 @@ public final class Config {
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
             longJump = Double.parseDouble(p.getProperty("longJump.distance", "2"));
             jumpPower = Double.parseDouble(p.getProperty("jumpPower.height", "2"));
+            hungerSprint = Boolean.parseBoolean(p.getProperty("antiHunger.sprint", "true"));
+            hungerGround = Boolean.parseBoolean(p.getProperty("antiHunger.ground", "true"));
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
                 if (p.containsKey(key)) marks(key).load(p.getProperty(key));
@@ -155,6 +158,8 @@ public final class Config {
         p.setProperty("killAura.targets", Integer.toString(auraTargets));
         p.setProperty("longJump.distance", Double.toString(longJump));
         p.setProperty("jumpPower.height", Double.toString(jumpPower));
+        p.setProperty("antiHunger.sprint", Boolean.toString(hungerSprint));
+        p.setProperty("antiHunger.ground", Boolean.toString(hungerGround));
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {

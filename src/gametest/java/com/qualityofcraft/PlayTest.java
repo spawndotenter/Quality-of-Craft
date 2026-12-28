@@ -66,7 +66,7 @@ public class PlayTest implements FabricClientGameTest {
         if (XRay.active) XRay.toggle();
         Reach.active = Hitboxes.active = AutoTotem.active = KillAura.active = false;
         BlockEsp.active = Tracers.active = Esp.active = false;
-        LongJump.active = JumpPower.active = false;
+        LongJump.active = JumpPower.active = AntiHunger.active = false;
         Config.longJump = Config.jumpPower = 2;
         Config.auraTargets = 1;
         Config.flyLegacy = false;
@@ -771,6 +771,43 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(2);
     }
 
+    /** What the last moments cost, in the game's own measure: 4 is one point of hunger or saturation. */
+    private double hunger(boolean reset) {
+        return serverMe(p -> {
+            var food = p.getHungerManager();
+            try {
+                var field = food.getClass().getDeclaredField("exhaustion");
+                field.setAccessible(true);
+                double cost = field.getFloat(food) + 4 * (40 - food.getFoodLevel() - food.getSaturationLevel());
+                if (reset) {
+                    field.setFloat(food, 0);
+                    food.setFoodLevel(20);
+                    food.setSaturationLevel(20);
+                }
+                return cost;
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    /** Sprints for 4 seconds, jumping if asked. Returns the hunger it cost and how far it went. */
+    private double[] sprint(boolean jumping, Runnable partway) {
+        run("tp @a 0.5 100 -10.5 0 0");
+        game.waitTicks(10);
+        hunger(true);
+        input.holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+        input.holdKey(W);
+        game.waitTicks(10);
+        partway.run();
+        if (jumping) input.holdKey(SPACE);
+        game.waitTicks(70);
+        double far = me(p -> p.getZ()) + 10.5;
+        for (int key : new int[] {SPACE, W, GLFW.GLFW_KEY_LEFT_CONTROL}) input.releaseKey(key);
+        game.waitTicks(20);
+        return new double[] {hunger(false), far};
+    }
+
     /** Jumps once, walking, and returns how high and how far that went. */
     private double[] jump() {
         run("tp @a 0.5 100 -10.5 0 0");
@@ -923,6 +960,67 @@ public class PlayTest implements FabricClientGameTest {
             clickMenu(133, 25);
             clickMenu(253, 68);
             game.takeScreenshot("settings-jump-power");
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
+        section("anti-hunger", () -> {
+            arena();
+            run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air");
+            double[] run = sprint(false, () -> {}), jump = sprint(true, () -> {});
+            int dig = mineTime();
+            run("tp @a 0.5 100 0.5", "item replace entity @a weapon.mainhand with iron_sword");
+            on(() -> AntiHunger.active = true);
+            game.waitTicks(110);
+            check("standing still is not kicked", me(p -> p != null && p.isOnGround()), "");
+            double[] free = sprint(false, () -> {}), hop = sprint(true, () -> {});
+            check("sprinting costs almost nothing", run[0] > 1.5 && free[0] < 0.1, run[0] + " -> " + free[0]);
+            check("jumping costs almost nothing", jump[0] > 1.5 && hop[0] < 0.1, jump[0] + " -> " + hop[0]);
+            check("you're just as fast", Math.abs(free[1] - run[1]) < 0.5 && Math.abs(hop[1] - jump[1]) < 1,
+                    run[1] + " -> " + free[1] + ", " + jump[1] + " -> " + hop[1]);
+            on(() -> AntiHunger.active = false);
+            double[] midway = sprint(false, () -> on(() -> AntiHunger.active = true));
+            check("turning it on doesn't slow you down", Math.abs(midway[1] - run[1]) < 0.5, run[1] + " -> " + midway[1]);
+            on(() -> { Config.hungerGround = false; });
+            double[] sprintOnly = sprint(true, () -> {});
+            on(() -> { Config.hungerGround = true; Config.hungerSprint = false; });
+            double[] groundOnly = sprint(true, () -> {});
+            on(() -> { Config.hungerSprint = true; });
+            check("each option helps by itself", sprintOnly[0] < jump[0] * 0.4 && groundOnly[0] < jump[0] * 0.4,
+                    sprintOnly[0] + ", " + groundOnly[0]);
+            run("clear @a", "tp @a 0.5 100 0.5");
+            int digStill = mineTime();
+            check("digging is as fast", Math.abs(digStill - dig) <= 1, dig + " -> " + digStill + " ticks");
+            // Short grass breaks at once, and only if the server agrees
+            run("setblock 0 99 2 grass_block", "setblock 0 100 2 short_grass");
+            aim(0, 100, 2);
+            input.pressMouse(LEFT);
+            game.waitTicks(6);
+            check("plants break at once", airAt(0, 100, 2) && game.computeOnClient(mc -> mc.world.getBlockState(new BlockPos(0, 100, 2)).isAir()), "");
+            float hurt = drop(12);
+            check("falls hurt as usual", hurt < 15 && hurt > 0, hurt);
+            arena();
+            run("item replace entity @a weapon.mainhand with iron_sword");
+            String quiet = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            run("summon husk 0.5 100 2.5" + quiet, "summon husk 1.4 100 2.5" + quiet);
+            aimAt(0.5, 101, 2.5);
+            game.waitTicks(20);
+            input.pressMouse(LEFT);
+            game.waitTicks(4);
+            check("sword sweeps still work", hurt().equals("husk husk"), hurt());
+            if (dedicated) {
+                run("kill @e[type=husk]", "clear @a");
+                on(() -> Critical.active = true);
+                float crit = pigDamage(() -> input.pressMouse(LEFT));
+                check("Critical still works", crit > 1.4 && crit < 1.6, crit);
+                return;
+            }
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            input.scroll(-20);
+            game.waitTicks(1);
+            clickMenu(403, 32);
+            game.takeScreenshot("settings-anti-hunger");
             input.pressKey(ESC);
             input.pressKey(MENU);
             game.waitTicks(2);

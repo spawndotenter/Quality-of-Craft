@@ -62,7 +62,7 @@ public final class Critical {
         if (!hits || !shouldSendCrit(client)) return;
         ClientPlayerEntity player = client.player;
         ClientPlayNetworkHandler handler = player.networkHandler;
-        boolean sprinting = player.isSprinting();
+        boolean sprinting = player.isSprinting() && !AntiHunger.hidesSprint(player); // as far as the server knows
         if (sprinting) handler.sendPacket(
                 new ClientCommandC2SPacket(player, ClientCommandC2SPacket.Mode.STOP_SPRINTING));
         // Tiny hop: up then settle, both airborne. The attack packet that follows is seen as a crit.
@@ -88,6 +88,11 @@ public final class Critical {
                 player.isOnGround(), player.horizontalCollision));
         if (wasSprinting) handler.sendPacket(
                 new ClientCommandC2SPacket(player, ClientCommandC2SPacket.Mode.START_SPRINTING));
+    }
+
+    /** Whether the server has been told you're in the air for this hit. */
+    static boolean isHopping() {
+        return sentPacket;
     }
 
     private static boolean shouldSendCrit(MinecraftClient client) {

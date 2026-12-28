@@ -38,6 +38,7 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding espKey;
     public static KeyBinding longJumpKey;
     public static KeyBinding jumpPowerKey;
+    public static KeyBinding antiHungerKey;
 
     @Override
     public void onInitializeClient() {
@@ -92,6 +93,8 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.long_jump", -1, category));
         jumpPowerKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.jump_power", -1, category));
+        antiHungerKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.anti_hunger", -1, category));
         Config.load();
         Profiles.find();
         XRay.register();
@@ -109,6 +112,7 @@ public class QualityOfCraft implements ClientModInitializer {
             Freecam.tick(client);
             Fly.tick(client);
             LongJump.tick(client);
+            AntiHunger.tick(client);
             AirJump.tick(client);
             PacketMine.tick(client);
             AutoTotem.tick(client);
@@ -132,6 +136,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, espKey, "ESP", Esp::toggle, () -> Esp.active);
             onKey(client, longJumpKey, "Long Jump", LongJump::toggle, () -> LongJump.active);
             onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
+            onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
             onKey(client, freecamKey, "Freecam", Freecam::toggle, () -> Freecam.active);
