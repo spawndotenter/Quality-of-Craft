@@ -1313,6 +1313,15 @@ public class PlayTest implements FabricClientGameTest {
             input.holdKeyFor(W, 10);
             input.pressMouse(LEFT);
             check("your body stays put", Math.abs(me(p -> p.getZ()) - z) < 0.01 && me(p -> p.getYaw()) == yaw, me(p -> p.getZ()) + " " + me(p -> p.getYaw()));
+            StringBuilder left = new StringBuilder();
+            for (int key : new int[] {GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL}) {
+                input.pressKey(key);
+                game.waitTicks(3);
+                left.append(game.computeOnClient(mc -> !Spectate.active && mc.currentScreen == null));
+                on(Spectate::toggle);
+                game.waitTicks(2);
+            }
+            check("Esc and Ctrl leave", left.toString().equals("truetruetrue"), left);
             on(Freecam::toggle);
             boolean swapped = game.computeOnClient(mc -> !Spectate.active && Freecam.active);
             on(Freecam::toggle);

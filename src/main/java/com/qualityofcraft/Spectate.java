@@ -106,6 +106,14 @@ public final class Spectate {
         }
     }
 
+    /** Called for every key press, before the game sees it. True if it ended this. */
+    public static boolean leaves(int key) {
+        boolean leave = key == 256 || key == 341 || key == 345; // Esc and either Ctrl
+        if (!leave || !active || MinecraftClient.getInstance().currentScreen != null) return false;
+        disable();
+        return true;
+    }
+
     private static int presses(KeyBinding key) {
         int presses = 0;
         while (key.wasPressed()) presses++;

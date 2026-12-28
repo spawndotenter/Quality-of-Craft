@@ -1120,7 +1120,7 @@ public class MenuScreen extends Screen {
                     "Falls still hurt, so turn on No Fall", "Damage for the big ones.");
         } else if (module == SPECTATE) {
             description(ctx, "See what the players around you see.",
-                    "With F5 you can look around them.", "");
+                    "With F5 you can look around them.", "Esc or Ctrl gets you back.");
             textFit(ctx, "Stop if you take damage", 126, 97, 1f, 158, ink());
             button(ctx, Config.spectateStop ? "ON" : "OFF", 290, 92, 108, mx, my);
             keyRow(ctx, "Previous player", QualityOfCraft.spectatePreviousKey, 116, mx, my);
