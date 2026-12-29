@@ -50,7 +50,8 @@ public final class Blink {
                 || packet instanceof ServerboundPlayerInputPacket || packet instanceof ServerboundPlayerCommandPacket
                 || packet instanceof ServerboundClientTickEndPacket)) return false; // the end of each tick tells the moves apart
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || player != owner || player.isSleeping()) return false;
+        follow(player);
+        if (player == null || player.isSleeping()) return false;
         if (!held.isEmpty() || active && settled) {
             held.add(new Held(packet, player.position()));
             return true;
@@ -70,19 +71,28 @@ public final class Blink {
 
     /** After the server moved you, where you went before that no longer counts. */
     public static void teleported() {
-        held.clear();
-        settled = false;
+        drop();
         if (owner != null) lastY = owner.getY();
     }
 
     public static void tick(Minecraft client) {
-        if (client.player != owner) { // you left, died or went to another dimension
-            if (owner != null) active = false;
-            owner = client.player;
-            held.clear();
-            settled = false;
-        }
+        follow(client.player);
         if (owner != null && !held.isEmpty() && !(active && settled)) send();
+    }
+
+    private static void follow(LocalPlayer player) {
+        if (player == owner) return; // or you left, died or went to another dimension
+        if (owner != null) active = false;
+        owner = player;
+        drop();
+    }
+
+    private static void drop() {
+        boolean any = !held.isEmpty();
+        held.clear();
+        settled = false;
+        // The end of a tick you already moved in was dropped too, and newer servers don't allow two moves in one
+        if (any && owner != null) owner.connection.send(ServerboundClientTickEndPacket.INSTANCE);
     }
 
     private static void send() {

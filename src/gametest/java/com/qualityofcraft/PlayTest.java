@@ -1853,9 +1853,11 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(5);
             on(Blink::toggle);
             game.waitTicks(20);
-            check("what you did before a teleport is dropped", Math.abs(seen.get() - 30) < 0.05 && Math.abs(me(p -> p.getZ()) - 30) < 0.05, seen.get());
+            check("what you did before a teleport is dropped", Math.abs(seen.get() - 30.5) < 0.05 && Math.abs(me(p -> p.getZ()) - 30.5) < 0.05, seen.get());
             on(Blink::toggle);
-            game.waitTicks(3);
+            input.holdKey(W);
+            game.waitTicks(10);
+            input.releaseKey(W);
             run("kill @a");
             game.waitTicks(5);
             on(() -> MinecraftClient.getInstance().player.requestRespawn());

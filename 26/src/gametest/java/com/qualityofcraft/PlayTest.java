@@ -1775,7 +1775,7 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(2);
             game.takeScreenshot("enabled");
             game.runOnClient(mc -> { // an F3 line that always shows, like a counter for your FPS
-                mc.debugEntries.setStatus(net.minecraft.resources.Identifier.withDefaultNamespace("fps"),
+                mc.debugEntries.setStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.FPS,
                         net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.ALWAYS_ON);
             });
             game.waitTicks(2);
@@ -1789,7 +1789,7 @@ public class PlayTest implements FabricClientGameTest {
             boolean withF3 = game.computeOnClient(mc -> EnabledList.isShown());
             game.runOnClient(mc -> {
                 mc.debugEntries.setOverlayVisible(false);
-                mc.debugEntries.setStatus(net.minecraft.resources.Identifier.withDefaultNamespace("fps"),
+                mc.debugEntries.setStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.FPS,
                         net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.IN_OVERLAY);
             });
             check("shown next to an FPS counter, but not with F3", withFps && !withF3, withFps + " " + withF3);
@@ -1852,9 +1852,11 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(5);
             on(Blink::toggle);
             game.waitTicks(20);
-            check("what you did before a teleport is dropped", Math.abs(seen.get() - 30) < 0.05 && Math.abs(me(p -> p.getZ()) - 30) < 0.05, seen.get());
+            check("what you did before a teleport is dropped", Math.abs(seen.get() - 30.5) < 0.05 && Math.abs(me(p -> p.getZ()) - 30.5) < 0.05, seen.get());
             on(Blink::toggle);
-            game.waitTicks(3);
+            input.holdKey(W);
+            game.waitTicks(10);
+            input.releaseKey(W);
             run("kill @a");
             game.waitTicks(5);
             on(() -> Minecraft.getInstance().player.respawn());
