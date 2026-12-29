@@ -25,15 +25,15 @@ final class EnabledList {
         for (int i = 0; i < MenuScreen.MODULE_COUNT; i++) {
             if (!MenuScreen.isOn(i)) continue;
             Text name = Theme.text(MenuScreen.moduleName(i));
-            rows.add(new Row(name, font.getWidth(name) + 15));
+            rows.add(new Row(name, font.getWidth(name) + 16));
         }
         rows.sort(Comparator.comparingInt(row -> -row.width)); // the longest at the top
         int right = ctx.getScaledWindowWidth() - EDGE, y = EDGE + effects(client);
         for (Row row : rows) {
             int x = right - row.width;
             MenuScreen.box(ctx, x, y, row.width, HEIGHT, Shade.ROW.get());
-            MenuScreen.box(ctx, x + 3, y + 3, 3, HEIGHT - 6, Shade.ON.get());
-            ctx.drawText(font, row.name, x + 10, y + 4, Shade.INK.get(), Config.legacyMenu);
+            MenuScreen.box(ctx, x + 3, y + 3, 4, HEIGHT - 6, Shade.ON.get());
+            ctx.drawText(font, row.name, x + 11, y + 4, Shade.INK.get(), Config.legacyMenu);
             y += HEIGHT + GAP;
         }
     }

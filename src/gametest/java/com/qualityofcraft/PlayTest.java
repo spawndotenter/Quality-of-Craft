@@ -693,7 +693,7 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private double typeSpeed(String number) {
-        clickMenu(344, 101);
+        clickMenu(344, 125);
         input.typeChars(number);
         game.waitTicks(1);
         if (number.equals("250")) game.takeScreenshot("typing");
@@ -972,7 +972,7 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(1);
         clickMenu(403, 32); // Speed's settings
         double limited = typeSpeed("250"), exact = typeSpeed("7.25");
-        clickMenu(389, 101);
+        clickMenu(389, 125);
         double stepped = game.computeOnClient(mc -> Config.moveSpeed);
         clickMenu(50, 75);
         clickMenu(364, 197);
