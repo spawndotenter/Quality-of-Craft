@@ -23,7 +23,7 @@ final class Profiles {
 
     /** What a profile can keep. */
     enum Part {
-        MODULES("Modules"), THEME("Theme"), CONFIG("Config"), KEYBINDS("Keybinds");
+        MODULES("Modules"), THEME("Theme"), CONFIG("Config"), KEYBINDS("Keybinds"), NAMES("Module names");
 
         final String label;
 
@@ -31,9 +31,10 @@ final class Profiles {
             this.label = label;
         }
 
-        /** Which part a saved setting belongs to, or null if it's about the profile itself. */
+        /** Which part a saved setting belongs to, or null if it never comes along. */
         static Part of(String key) {
-            if (key.startsWith("profile.")) return null;
+            if (key.startsWith("profile.") || key.startsWith("friends.") || key.equals("favorites")) return null;
+            if (key.startsWith("name.")) return NAMES;
             if (key.startsWith("key.")) return KEYBINDS;
             if (key.startsWith("theme.")) return THEME;
             return key.startsWith("menu.") || key.equals("noLimits") ? CONFIG : MODULES;
@@ -43,6 +44,7 @@ final class Profiles {
     static final class Profile {
         final int number; // its file's name, and its place in the list
         String name;
+        boolean fresh; // just made, so saving it for the first time replaces nothing you'd miss
         final Set<Part> parts = EnumSet.noneOf(Part.class);
         private final Properties saved = new Properties();
 
@@ -103,6 +105,7 @@ final class Profiles {
         while (named("Profile " + i)) i++;
         Profile profile = new Profile(number, "Profile " + i);
         profile.parts.add(Part.MODULES);
+        profile.fresh = true;
         all.add(profile);
         save(profile);
         return profile;
@@ -171,7 +174,7 @@ final class Profiles {
         return new KeyMapping[] {QualityOfCraft.openKey, QualityOfCraft.spectatePreviousKey, QualityOfCraft.spectateNextKey};
     }
 
-    private static String id(KeyMapping key) {
+    static String id(KeyMapping key) {
         return key.getName().replace("key.quality_of_craft.", "");
     }
 

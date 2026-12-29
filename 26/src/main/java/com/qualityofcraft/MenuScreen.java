@@ -9,11 +9,13 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
@@ -25,15 +27,18 @@ public class MenuScreen extends BaseScreen {
     private static final int LIST_Y = 10, BAR_Y = 12, BAR_H = H - 24;
     private static final int HUE_X = 124, HUE_Y = 196, HUE_W = 294;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final String[] TABS = {"MODULES", "THEME", "CONFIG", "PROFILES"};
+    private static final String[] TABS = {"MODULES", "THEME", "CONFIG", "FRIENDS", "PROFILES"};
     // 7x7 pixel icons
     private static final String[][] ICONS = {
         {"..###..", ".#.#.#.", "#######", "#..#..#", "#######", ".#.#.#.", "..###.."},
         {"...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."},
         {"#.#.#..", "#.#.###", "###.#.#", ".#..###", ".#...#.", ".#...#.", ".#...#."},
+        {".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."},
         {".....##", "....##.", "...###.", "..###..", ".###...", "###....", "##....."},
     };
 
+    private static final String[] STAR = {
+            "....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#."};
     private static final String[] GEAR = {
         "...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."};
 
@@ -42,15 +47,28 @@ public class MenuScreen extends BaseScreen {
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
-        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE"};
-    private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE", "AIM ASSIST"};
+    static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
-            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22, SPECTATE = 23;
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22, SPECTATE = 23, AIM_ASSIST = 24;
 
     static final int MODULE_COUNT = MODULES.length;
+
+    static String moduleName(int i) {
+        String custom = ModuleList.custom(i);
+        return custom != null ? custom : MODULES[i];
+    }
+
+    /** What the message about using a module's key calls it. */
+    static String nameOf(KeyMapping key, String usual) {
+        for (int i = 0; i < MODULE_COUNT; i++) {
+            if (moduleKey(i) == key && ModuleList.custom(i) != null) return ModuleList.custom(i);
+        }
+        return usual;
+    }
 
     // Read from fabric.mod.json, so it always matches the jar
     private static final String VERSION = version();
@@ -67,7 +85,7 @@ public class MenuScreen extends BaseScreen {
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
     }
 
-    private static final int THEME = 1, CONFIG = 2, PROFILES = 3; // tabs
+    private static final int THEME = 1, CONFIG = 2, FRIENDS = 3, PROFILES = 4; // tabs
     private static int tab = 0;
     private final MenuAnimation animation = new MenuAnimation();
     private static float alpha = 1; // below 1 while fading in or out
@@ -79,14 +97,17 @@ public class MenuScreen extends BaseScreen {
     // The list of blocks or entities that some settings open
     private static final int PICK_Y = 64, PICK_ROW = 20;
     private static final Picks HITBOX_PICKS = new Picks(Hitboxes.targets), AURA_FIRST = new Picks(KillAura.first),
-            AURA_PICKS = new Picks(KillAura.whitelist), BLOCK_PICKS = new Picks(BlockEsp.marks, true),
+            AURA_PICKS = new Picks(KillAura.whitelist), AIM_PICKS = new Picks(AimAssist.whitelist),
+            BLOCK_PICKS = new Picks(BlockEsp.marks, true),
             TRACER_PICKS = new Picks(Tracers.marks, false), ESP_PICKS = new Picks(Esp.marks, false);
 
     private record Entry(String id, String name, String lower) {}
 
     private List<Entry> entries, found; // everything, and what matches the search
     private Picks picked = HITBOX_PICKS; // the list being changed
-    private String coloring; // the id whose color is being changed, or null
+    private Marks.Mark coloring; // whose color is being changed, or null
+    private String coloringName;
+    private boolean canTrace; // whether it can have a tracer of its own
     private boolean draggingColor;
     private boolean picking, draggingPick;
     private String search = "";
@@ -96,11 +117,25 @@ public class MenuScreen extends BaseScreen {
     private boolean listening; // waiting for a new keybind
     private KeyMapping rebinding; // the one it's for
     private String takenBy; // the module that already has the key picked for the menu
+    // What right-clicking a module opens, and where
+    private static final int OPTION_W = 84, OPTION_H = 17;
+    private int optionsFor = -1, optionsX, optionsY, renaming = -1; // modules, or -1 for none
+    private boolean styling; // the Theme tab's page about the list of enabled modules
+    private boolean draggingListHue;
+
+    // The Friends tab
+    private static final int FRIEND_Y = 64, FRIEND_ROW = 26;
+    private List<String> people; // everyone it lists: once there, they stay until you leave the tab, so you can undo a click
+    private float friendScroll;
+    private boolean befriending, draggingFriends; // typing a name
+    private String friendName = "";
+
     // The Profiles tab
     private static final int PROFILE_Y = 42, PROFILE_ROW = 30;
     private static float profileScroll;
     private Profiles.Profile profile; // the one whose page is open, or null
     private boolean naming, deleting, draggingProfiles;
+    private Profiles.Profile confirming, confirmed; // whose Save asks to be clicked again, and whose just was
     private Profiles.Profile answered; // whose button last did something, what it says now, and since when
     private String button = "", answer = "";
     private long answeredAt;
@@ -207,11 +242,15 @@ public class MenuScreen extends BaseScreen {
         }
 
         box(ctx, 116, 8, W - 124, H - 16, Shade.CONTENT.get());
-        if (tab == 0 && settingsOpen && picking) {
+        if (tab == 0 && settingsOpen && picking && coloring == null) {
             int size = pickHandle();
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             int offset = pickMax() == 0 ? 0 : Math.round(pickScroll / pickMax() * (BAR_H - size));
             box(ctx, W - 14, BAR_Y + offset, 3, size, pink());
+        } else if (tab == FRIENDS) {
+            box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
+            int offset = friendMax() == 0 ? 0 : Math.round(friendScroll / friendMax() * (BAR_H - friendHandle()));
+            box(ctx, W - 14, BAR_Y + offset, 3, friendHandle(), pink());
         } else if (tab == PROFILES && profile == null) {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, Shade.GROOVE.get());
             int offset = profileMax() == 0 ? 0 : Math.round(profileScroll / profileMax() * (BAR_H - profileHandle()));
@@ -224,12 +263,17 @@ public class MenuScreen extends BaseScreen {
         }
 
         if (tab == THEME) {
-            themeTab(ctx, mx, my);
+            if (styling) stylePage(ctx, mx, my);
+            else themeTab(ctx, mx, my);
         } else if (tab == CONFIG) {
             configTab(ctx, mx, my);
+        } else if (tab == FRIENDS) {
+            friendsTab(ctx, mx, my);
         } else if (tab == PROFILES) {
             if (profile != null) profilePage(ctx, mx, my);
             else profilesTab(ctx, mx, my);
+        } else if (settingsOpen && coloring != null) {
+            colorPage(ctx, mx, my);
         } else if (settingsOpen && picking) {
             picker(ctx, mx, my);
         } else if (settingsOpen) {
@@ -237,15 +281,18 @@ public class MenuScreen extends BaseScreen {
         } else {
             clip(ctx, LIST_Y, listBottom());
             int hoverY = inList(my) ? my : -1000;
-            for (int i = 0; i < MODULES.length; i++) {
+            if (optionsFor >= 0 && inside(mx, my, optionsX, optionsY, OPTION_W, optionsHeight())) hoverY = -1000;
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; i < order.size(); i++) {
                 if (cellY(i) + CELL_H > LIST_Y && cellY(i) < listBottom()) {
-                    moduleRow(ctx, i, MODULES[i], isOn(i), mx, hoverY);
+                    moduleRow(ctx, i, order.get(i), mx, hoverY);
                 }
             }
             ctx.disableScissor();
             if (Minecraft.getInstance().player == null) {
                 centered(ctx, "These start when you join a world", 271, H - 24, 290, muted());
             }
+            if (optionsFor >= 0) options(ctx, mx, my);
         }
         ctx.pose().popMatrix();
 
@@ -346,10 +393,6 @@ public class MenuScreen extends BaseScreen {
     }
 
     private void picker(GuiGraphicsExtractor ctx, int mx, int my) {
-        if (coloring != null) {
-            colorPage(ctx, mx, my);
-            return;
-        }
         button(ctx, "<", 124, 16, 18, mx, my);
         textFit(ctx, picked.blocks ? "WHICH BLOCKS" : "WHICH ENTITIES", 150, 20, 1.25f, 140, ink());
         if (!picked.blocks) button(ctx, "All", 306, 16, 50, mx, my); // every block at once is only a mess
@@ -383,10 +426,6 @@ public class MenuScreen extends BaseScreen {
     }
 
     private void pickerClick(int mx, int my) {
-        if (coloring != null) {
-            colorClick(mx, my);
-            return;
-        }
         List<Entry> list = found();
         if (inside(mx, my, 124, 16, 18, 18)) {
             openPicker(false);
@@ -405,7 +444,7 @@ public class MenuScreen extends BaseScreen {
                 if (!inside(mx, my, x, y, CELL_W, PICK_ROW - 2)) continue;
                 String id = list.get(i).id;
                 if (picked.marks != null && picked.has(id) && mx >= x + CELL_W - 25) {
-                    coloring = id;
+                    color(picked.marks.all.get(id), picked.name(id), picked.blocks);
                     return;
                 }
                 picked.set(id, !picked.has(id));
@@ -415,33 +454,55 @@ public class MenuScreen extends BaseScreen {
         }
     }
 
-    /** The color of one picked block or entity, and for blocks whether it gets a tracer. */
+    private void color(Marks.Mark mark, String name, boolean traceable) {
+        coloring = mark;
+        coloringName = name;
+        canTrace = traceable;
+    }
+
+    /** The color of a picked block or entity or of your friends, and for blocks whether it gets a tracer. */
     private void colorPage(GuiGraphicsExtractor ctx, int mx, int my) {
-        Marks.Mark mark = picked.marks.all.get(coloring);
+        Marks.Mark mark = coloring;
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, picked.name(coloring), 150, 20, 1.25f, 220, ink());
+        textFit(ctx, coloringName, 150, 20, 1.25f, 220, ink());
         box(ctx, 384, 15, 34, 20, chosen());
         box(ctx, 385, 16, 32, 18, 0xFF000000 | mark.rgb());
         text(ctx, "Color", 126, 48, 1f, pale());
         for (int i = 0; i < Marks.COLORS.length; i++) {
-            int x = 126 + i * 34;
+            int x = swatchX(i);
             if (!mark.rainbow && mark.color == Marks.COLORS[i] || inside(mx, my, x, 64, 20, 20)) box(ctx, x - 2, 62, 24, 24, chosen());
             box(ctx, x, 64, 20, 20, 0xFF000000 | Marks.COLORS[i]);
         }
+        int last = swatchX(Marks.COLORS.length);
+        if (mark.rainbow || inside(mx, my, last, 64, 20, 20)) box(ctx, last - 2, 62, 24, 24, chosen());
+        rainbow(ctx, last, 64, 20);
         for (int i = 0; i < HUE_W; i++) { // any color
             fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | Marks.hue(i * 360 / HUE_W));
         }
-        textFit(ctx, "Rainbow", 126, 129, 1f, 178, ink());
-        button(ctx, mark.rainbow ? "ON" : "OFF", 310, 124, 108, mx, my);
-        if (!picked.blocks) return;
-        textFit(ctx, "Tracer leading to it", 126, 153, 1f, 178, ink());
-        button(ctx, mark.tracer ? "ON" : "OFF", 310, 148, 108, mx, my);
+        if (!canTrace) return;
+        textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, ink());
+        button(ctx, mark.tracer ? "ON" : "OFF", 310, 124, 108, mx, my);
+    }
+
+    private static int swatchX(int i) {
+        return 126 + i * 30;
+    }
+
+    /** A swatch with every color in it, running from corner to corner. */
+    private static void rainbow(GuiGraphicsExtractor ctx, int x, int y, int size) {
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                if (Math.min(row, size - 1 - row) < 2 && Math.min(column, size - 1 - column) < 2) continue; // like box's corners
+                fill(ctx, x + column, y + row, x + column + 1, y + row + 1,
+                        0xFF000000 | Marks.hue((row + column) * 180f / size));
+            }
+        }
     }
 
     private void colorClick(int mx, int my) {
-        Marks.Mark mark = picked.marks.all.get(coloring);
+        Marks.Mark mark = coloring;
         for (int i = 0; i < Marks.COLORS.length; i++) {
-            if (!inside(mx, my, 126 + i * 34, 64, 20, 20)) continue;
+            if (!inside(mx, my, swatchX(i), 64, 20, 20)) continue;
             mark.color = Marks.COLORS[i];
             mark.rainbow = false;
         }
@@ -450,18 +511,29 @@ public class MenuScreen extends BaseScreen {
         } else if (inside(mx, my, HUE_X, 96, HUE_W, 16)) {
             draggingColor = true;
             dragColor(mx);
-        } else if (inside(mx, my, 310, 124, 108, 18)) {
-            mark.rainbow = !mark.rainbow;
-        } else if (picked.blocks && inside(mx, my, 310, 148, 108, 18)) {
+        } else if (inside(mx, my, swatchX(Marks.COLORS.length), 64, 20, 20)) {
+            mark.rainbow = true;
+        } else if (canTrace && inside(mx, my, 310, 124, 108, 18)) {
             mark.tracer = !mark.tracer;
         }
         Config.save();
     }
 
     private void dragColor(int mx) {
-        Marks.Mark mark = picked.marks.all.get(coloring);
+        Marks.Mark mark = coloring;
         mark.color = Marks.hue(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
         mark.rainbow = false;
+    }
+
+    /** Whether friends show up, and in which color. */
+    private void friendRows(GuiGraphicsExtractor ctx, Marks marks, int mx, int my) {
+        textFit(ctx, "Show friends", 126, 121, 1f, 158, ink());
+        button(ctx, marks.showFriends ? "ON" : "OFF", 290, 116, 108, mx, my);
+        textFit(ctx, "Their color", 126, 145, 1f, 158, ink());
+        button(ctx, "", 290, 140, 108, mx, my);
+        box(ctx, 294, 143, 22, 12, muted());
+        box(ctx, 295, 144, 20, 10, 0xFF000000 | marks.friend.rgb());
+        textFit(ctx, "Change", 322, 145, 1f, 70, ink());
     }
 
     /** A row with a button that opens a list to pick from. */
@@ -479,8 +551,16 @@ public class MenuScreen extends BaseScreen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
+        if (befriending) {
+            if (input.isAllowedChatCharacter() && !input.codepointAsString().isBlank() && friendName.length() < Friends.NAME_LENGTH) friendName += input.codepointAsString();
+            return true;
+        }
         if (naming) {
             if (input.isAllowedChatCharacter() && typed.length() < Profiles.NAME_LENGTH) typed += input.codepointAsString();
+            return true;
+        }
+        if (renaming >= 0) {
+            if (input.isAllowedChatCharacter() && typed.length() < ModuleList.NAME_LENGTH) typed += input.codepointAsString();
             return true;
         }
         if (typing != null) {
@@ -535,6 +615,10 @@ public class MenuScreen extends BaseScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (tab == FRIENDS) {
+            friendScrollTo(friendScroll - vertical * 18);
+            return true;
+        }
         if (tab == 0 && settingsOpen && picking) {
             pickScrollTo(pickScroll - vertical * 18);
             return true;
@@ -544,19 +628,70 @@ public class MenuScreen extends BaseScreen {
             return true;
         }
         if (tab == 0 && !settingsOpen) {
+            optionsFor = -1;
             scrollTo(scroll - vertical * 18);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
+    private String[] optionNames() {
+        String favorite = ModuleList.favorites.contains(optionsFor) ? "Unfavorite" : "Favorite";
+        return ModuleList.custom(optionsFor) == null ? new String[] {favorite, "Rename"}
+                : new String[] {favorite, "Rename", "Reset name"};
+    }
+
+    private int optionsHeight() {
+        return optionNames().length * OPTION_H + 4;
+    }
+
+    private void openOptions(int module, int mx, int my) {
+        optionsFor = module;
+        optionsX = Math.min(mx, W - 12 - OPTION_W);
+        optionsY = Math.min(my, H - 10 - optionsHeight());
+    }
+
+    private void options(GuiGraphicsExtractor ctx, int mx, int my) {
+        String[] names = optionNames();
+        box(ctx, optionsX - 1, optionsY - 1, OPTION_W + 2, optionsHeight() + 2, chosen());
+        box(ctx, optionsX, optionsY, OPTION_W, optionsHeight(), Shade.BUTTON.get());
+        for (int i = 0; i < names.length; i++) {
+            int y = optionsY + 2 + i * OPTION_H;
+            if (inside(mx, my, optionsX, y, OPTION_W, OPTION_H)) box(ctx, optionsX + 2, y, OPTION_W - 4, OPTION_H, Shade.BUTTON_HOVER.get());
+            textFit(ctx, names[i], optionsX + 8, y + 5, 1f, OPTION_W - 14, ink());
+        }
+    }
+
+    private void optionsClick(int mx, int my) {
+        int module = optionsFor, picked = (my - optionsY - 2) / OPTION_H;
+        if (picked == 0) {
+            ModuleList.favorite(module);
+        } else if (picked == 1) {
+            renaming = module;
+            typed = "";
+        } else {
+            ModuleList.rename(module, "");
+            Config.save();
+        }
+        optionsFor = -1;
+    }
+
     /** The bar is white when off and pink when on. */
-    private void moduleRow(GuiGraphicsExtractor ctx, int i, String name, boolean on, int mx, int my) {
+    private void moduleRow(GuiGraphicsExtractor ctx, int i, int module, int mx, int my) {
+        boolean on = isOn(module), favorite = ModuleList.favorites.contains(module);
         int x = cellX(i), y = cellY(i);
         box(ctx, x, y, CELL_W, CELL_H,
                 (inside(mx, my, x, y, CELL_W, CELL_H) ? Shade.ROW_HOVER : Shade.ROW).get());
         box(ctx, x + 5, y + 4, 4, 20, (on ? Shade.ON : Shade.OFF).get());
-        textFit(ctx, name, x + 15, y + 9, 1.5f, CELL_W - 43, ink());
+        int room = CELL_W - (favorite ? 55 : 43);
+        if (renaming == module) {
+            box(ctx, x + 12, y + 4, room + 6, 20, chosen());
+            box(ctx, x + 13, y + 5, room + 4, 18, Shade.FIELD.get());
+            textFit(ctx, typed.isEmpty() ? "Type a name" : typed + "_", x + 16, y + 10, 1f, room - 2, typed.isEmpty() ? muted() : ink());
+        } else {
+            textFit(ctx, moduleName(module), x + 15, y + 9, 1.5f, room, ink());
+        }
+        if (favorite) icon(ctx, STAR, x + CELL_W - 37, y + 10, Shade.ON.get());
         int gx = x + CELL_W - 23, gy = y + 6;
         box(ctx, gx, gy, 17, 17, inside(mx, my, gx, gy, 17, 17) ? pink() : Shade.GROOVE.get());
         icon(ctx, GEAR, gx + 4, gy + 4, ink());
@@ -572,27 +707,43 @@ public class MenuScreen extends BaseScreen {
     }
 
     private void configTab(GuiGraphicsExtractor ctx, int mx, int my) {
-        text(ctx, "Opening animation", 126, 17, 1f, pale());
-        if (!Config.openAnimation.equals("instant")) time(ctx, Config.openMs, 12, mx, my);
-        animations(ctx, Config.openAnimation, 35, mx, my);
-        text(ctx, "Closing animation", 126, 67, 1f, pale());
-        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 62, mx, my);
-        animations(ctx, Config.closeAnimation, 85, mx, my);
+        text(ctx, "Opening animation", 126, 15, 1f, pale());
+        if (!Config.openAnimation.equals("instant")) time(ctx, Config.openMs, 10, mx, my);
+        animations(ctx, Config.openAnimation, 30, mx, my);
+        text(ctx, "Closing animation", 126, 60, 1f, pale());
+        if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 55, mx, my);
+        animations(ctx, Config.closeAnimation, 75, mx, my);
 
-        text(ctx, "Blur the background", 126, 117, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 112, 108, mx, my);
-        textFit(ctx, "No limits on module settings", 126, 191, 1f, 178, pale());
-        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 186, 108, mx, my);
-        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 215, 1f, 178, pale());
-        button(ctx, "", 310, 210, 108, mx, my);
-        if (listening) textFit(ctx, "...", 316, 215, 1f, 96, ink());
-        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 215, 1f, 96, ink());
-        else keyName(ctx, QualityOfCraft.openKey, 316, 215);
-        if (!Config.blur) return;
-        text(ctx, "Blur animation", 126, 141, 1f, pale());
-        if (Config.blurFade) time(ctx, Config.blurMs, 136, mx, my);
-        option(ctx, "Instant", optionX(0), 158, !Config.blurFade, mx, my);
-        option(ctx, "Fade in", optionX(1), 158, Config.blurFade, mx, my);
+        text(ctx, "Background blur", 126, 105, 1f, pale());
+        if (Config.blur && Config.blurFade) time(ctx, Config.blurMs, 100, mx, my);
+        option(ctx, "Off", optionX(0), 120, !Config.blur, mx, my);
+        option(ctx, "Instant", optionX(1), 120, Config.blur && !Config.blurFade, mx, my);
+        option(ctx, "Fade in", optionX(2), 120, Config.blur && Config.blurFade, mx, my);
+
+        check(ctx, "Hide enabled modules", 0, Config.hideEnabled, mx, my);
+        check(ctx, "Hide on/off popups", 1, Config.hidePopups, mx, my);
+        check(ctx, "Hide status effects", 2, Config.hideEffects, mx, my);
+        check(ctx, "No setting limits", 3, Config.noLimits, mx, my);
+        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 213, 1f, 178, pale());
+        button(ctx, "", 310, 208, 108, mx, my);
+        if (listening) textFit(ctx, "...", 316, 213, 1f, 96, ink());
+        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 213, 1f, 96, ink());
+        else keyName(ctx, QualityOfCraft.openKey, 316, 213);
+    }
+
+    private static final int CHECK_H = 20;
+
+    private static int checkY(int i) {
+        return 152 + i / 2 * 25;
+    }
+
+    /** Something to tick, two in a row. */
+    private void check(GuiGraphicsExtractor ctx, String label, int i, boolean on, int mx, int my) {
+        int x = cellX(i), y = checkY(i);
+        box(ctx, x, y, CELL_W, CHECK_H, (inside(mx, my, x, y, CELL_W, CHECK_H) ? Shade.ROW_HOVER : Shade.ROW).get());
+        box(ctx, x + 5, y + 5, 10, 10, on ? chosen() : muted());
+        box(ctx, x + 6, y + 6, 8, 8, (on ? Shade.ON : Shade.FIELD).get());
+        textFit(ctx, label, x + 21, y + 6, 1f, CELL_W - 26, ink());
     }
 
     private static int optionX(int i) {
@@ -631,37 +782,138 @@ public class MenuScreen extends BaseScreen {
         listening = false;
         takenBy = null;
         for (int i = 0; i < MenuAnimation.NAMES.length; i++) { // picking one shows what it looks like
-            if (inside(mx, my, optionX(i), 35, 94, 20)) {
+            if (inside(mx, my, optionX(i), 30, 94, 20)) {
                 Config.openAnimation = MenuAnimation.NAMES[i];
                 animation.open();
-            } else if (inside(mx, my, optionX(i), 85, 94, 20)) {
+            } else if (inside(mx, my, optionX(i), 75, 94, 20)) {
                 Config.closeAnimation = MenuAnimation.NAMES[i];
                 animation.previewClose();
             }
         }
         if (!Config.openAnimation.equals("instant")) {
-            Config.openMs = Config.clampTime(Config.openMs + timeStep(mx, my, 12));
+            Config.openMs = Config.clampTime(Config.openMs + timeStep(mx, my, 10));
         }
         if (!Config.closeAnimation.equals("instant")) {
-            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 62));
+            Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 55));
         }
-        if (inside(mx, my, 310, 210, 108, 18)) {
+        if (Config.blur && Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 100));
+        for (int i = 0; i < 3; i++) {
+            if (!inside(mx, my, optionX(i), 120, 94, 20)) continue;
+            Config.blur = i > 0;
+            Config.blurFade = i == 2;
+            if (Config.blurFade) animation.openBlur();
+        }
+        if (inside(mx, my, 310, 208, 108, 18)) {
             listen(QualityOfCraft.openKey);
-        } else if (inside(mx, my, 310, 186, 108, 18)) {
+        } else if (inside(mx, my, cellX(0), checkY(0), CELL_W, CHECK_H)) {
+            Config.hideEnabled = !Config.hideEnabled;
+        } else if (inside(mx, my, cellX(1), checkY(1), CELL_W, CHECK_H)) {
+            Config.hidePopups = !Config.hidePopups;
+        } else if (inside(mx, my, cellX(2), checkY(2), CELL_W, CHECK_H)) {
+            Config.hideEffects = !Config.hideEffects;
+        } else if (inside(mx, my, cellX(3), checkY(3), CELL_W, CHECK_H)) {
             Config.noLimits = !Config.noLimits;
             Setting.limitAll(); // turning it off brings everything back in range
-        } else if (inside(mx, my, 310, 112, 108, 18)) {
-            Config.blur = !Config.blur;
-        } else if (Config.blur) {
-            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 136));
-            if (inside(mx, my, optionX(0), 158, 94, 20)) {
-                Config.blurFade = false;
-            } else if (inside(mx, my, optionX(1), 158, 94, 20)) {
-                Config.blurFade = true;
-                animation.openBlur();
-            }
         }
         Config.save();
+    }
+
+    private int friendMax() {
+        return Math.max(0, (people().size() + 1) / 2 * FRIEND_ROW - (H - 10 - FRIEND_Y));
+    }
+
+    private int friendHandle() {
+        int view = H - 10 - FRIEND_Y;
+        return Math.max(12, BAR_H * view / (view + friendMax()));
+    }
+
+    private void friendScrollTo(double value) {
+        friendScroll = (float) Math.max(0, Math.min(friendMax(), value));
+    }
+
+    private void dragFriends(double my) {
+        int room = BAR_H - friendHandle();
+        if (room > 0) friendScrollTo((my - BAR_Y - friendHandle() / 2.0) / room * friendMax());
+    }
+
+    private int friendY(int i) {
+        return FRIEND_Y + i / 2 * FRIEND_ROW - Math.round(friendScroll);
+    }
+
+    /** Your friends first, then whoever else is on the server. */
+    private List<String> people() {
+        if (people == null) people = new ArrayList<>(Friends.names);
+        for (String name : Friends.names) if (!lists(name)) people.add(name);
+        Minecraft client = Minecraft.getInstance();
+        if (client.getConnection() == null || client.player == null) return people;
+        List<String> others = new ArrayList<>();
+        for (PlayerInfo entry : client.getConnection().getOnlinePlayers()) {
+            String name = entry.getProfile().name();
+            // Servers also put things in there that aren't players
+            if (name.isBlank() || name.contains(" ") || name.contains("\u00a7") || lists(name)) continue;
+            if (!name.equals(client.player.getNameForScoreboard())) others.add(name);
+        }
+        others.sort(String.CASE_INSENSITIVE_ORDER);
+        people.addAll(others);
+        return people;
+    }
+
+    private boolean lists(String name) {
+        return people.stream().anyMatch(name::equalsIgnoreCase);
+    }
+
+    private void friendsTab(GuiGraphicsExtractor ctx, int mx, int my) {
+        textFit(ctx, "FRIENDS", 126, 20, 1.25f, 100, ink());
+        textFit(ctx, "Kill Aura leaves them alone", 214, 21, 1f, 204, muted());
+        box(ctx, 124, 40, 228, 18, befriending ? chosen() : pink());
+        box(ctx, 125, 41, 226, 16, Shade.FIELD.get());
+        boolean hint = friendName.isEmpty() && !befriending;
+        textFit(ctx, hint ? "Type a player's name" : friendName + (befriending ? "_" : ""), 130, 45, 1f, 216, hint ? muted() : ink());
+        button(ctx, "Add", 356, 40, 62, mx, my);
+
+        List<String> list = people();
+        if (list.isEmpty()) {
+            centered(ctx, "No friends yet", 271, 112, 290, ink());
+            centered(ctx, "Players on your server show up here too", 271, 128, 290, muted());
+            return;
+        }
+        Minecraft client = Minecraft.getInstance();
+        clip(ctx, FRIEND_Y, H - 10);
+        int hoverY = my >= FRIEND_Y && my < H - 10 ? my : -1000;
+        for (int i = 0; i < list.size(); i++) {
+            int x = cellX(i), y = friendY(i);
+            if (y + FRIEND_ROW <= FRIEND_Y || y >= H - 10) continue;
+            String name = list.get(i);
+            boolean friend = Friends.names.contains(name);
+            PlayerInfo online = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
+            box(ctx, x, y, CELL_W, FRIEND_ROW - 4, (inside(mx, hoverY, x, y, CELL_W, FRIEND_ROW - 4) ? Shade.ROW_HOVER : Shade.ROW).get());
+            box(ctx, x + 4, y + 4, 3, 14, (friend ? Shade.ON : Shade.OFF).get()); // like the modules
+            if (online != null) PlayerFaceExtractor.extractRenderState(ctx, online.getSkin(), x + 12, y + 5, 12, faded(WHITE));
+            else box(ctx, x + 12, y + 5, 12, 12, Shade.GROOVE.get());
+            textFit(ctx, name, x + 30, y + 7, 1f, CELL_W - 36, online != null ? ink() : muted());
+        }
+        ctx.disableScissor();
+    }
+
+    private void befriend() {
+        if (!friendName.isEmpty() && !Friends.names.contains(friendName)) Friends.toggle(friendName);
+        friendName = "";
+    }
+
+    private void friendsClick(int mx, int my) {
+        befriending = inside(mx, my, 124, 40, 228, 18);
+        if (inside(mx, my, 356, 40, 62, 18)) {
+            befriending = friendName.isEmpty(); // nothing to add yet, so let you type it
+            befriend();
+        } else if (inside(mx, my, W - 17, BAR_Y, 9, BAR_H)) {
+            draggingFriends = true;
+            dragFriends(my);
+        } else if (my >= FRIEND_Y && my < H - 10) {
+            List<String> list = people();
+            for (int i = 0; i < list.size(); i++) {
+                if (inside(mx, my, cellX(i), friendY(i), CELL_W, FRIEND_ROW - 4)) Friends.toggle(list.get(i));
+            }
+        }
     }
 
     private static int profileMax() {
@@ -734,16 +986,22 @@ public class MenuScreen extends BaseScreen {
     }
 
     private static int partY(Profiles.Part part) {
-        return 90 + part.ordinal() * 23;
+        return 88 + part.ordinal() * 20;
     }
 
-    /** Says for a moment that a button worked. */
+    /** Asks to be sure, or says for a moment that a button worked. */
     private String label(Profiles.Profile of, String name) {
+        if (of == confirming && name.equals("Save")) return "Confirm?";
         boolean recent = of == answered && name.equals(button) && System.nanoTime() - answeredAt < 1_500_000_000L;
         return recent ? answer : name;
     }
 
     private void useProfile(Profiles.Profile of, String name) {
+        if (name.equals("Save") && !of.fresh && of != confirmed) {
+            confirming = of; // this would replace what it has
+            return;
+        }
+        of.fresh = false;
         if (name.equals("Save")) {
             answer = Profiles.save(of) ? "Saved" : "Failed";
         } else {
@@ -757,6 +1015,7 @@ public class MenuScreen extends BaseScreen {
 
     private void openProfile(Profiles.Profile of) {
         profile = of;
+        confirming = null;
         naming = deleting = false;
     }
 
@@ -832,23 +1091,27 @@ public class MenuScreen extends BaseScreen {
         button(ctx, "-", 200, 112, 18, mx, my);
         centered(ctx, shownSize() + "%", 243, 117, 44, ink());
         button(ctx, "+", 268, 112, 18, mx, my);
+        button(ctx, "Module display", 310, 112, 108, mx, my);
         if (Config.menuSize >= fitPercent() && fitPercent() < Config.MAX_SIZE) {
             textFit(ctx, "Largest that fits your screen", 126, 136, 1f, 290, muted());
         }
 
         text(ctx, "Color", 126, 153, 1f, pale());
         for (int i = 0; i < Theme.PRESETS.length; i++) {
-            int x = 124 + i * 39, hue = Theme.PRESETS[i];
+            int x = presetX(i), hue = Theme.PRESETS[i];
             boolean gray = hue < 0;
-            boolean selected = gray ? Config.themeGray : !Config.themeGray && Config.themeHue == hue;
+            boolean selected = !Config.themeRainbow && (gray ? Config.themeGray : !Config.themeGray && Config.themeHue == hue);
             if (selected || inside(mx, my, x, 166, 18, 18)) box(ctx, x - 2, 164, 22, 22, chosen());
             box(ctx, x, 166, 18, 18, Theme.shift(0xFFFF8AE6, gray ? Theme.PINK_HUE : hue, gray));
         }
+        int last = presetX(Theme.PRESETS.length);
+        if (Config.themeRainbow || inside(mx, my, last, 166, 18, 18)) box(ctx, last - 2, 164, 22, 22, chosen());
+        rainbow(ctx, last, 166, 18);
         for (int i = 0; i < HUE_W; i++) { // any color
             fill(ctx, HUE_X + i, HUE_Y, HUE_X + i + 1, HUE_Y + 10,
                     Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
         }
-        if (!Config.themeGray) {
+        if (!Config.themeGray && !Config.themeRainbow) {
             int x = HUE_X + Config.themeHue * HUE_W / 360;
             box(ctx, x - 2, HUE_Y - 2, 5, 14, chosen());
         }
@@ -856,6 +1119,10 @@ public class MenuScreen extends BaseScreen {
         textFit(ctx, "Dark mode", 126, 221, 1f, 70, pale());
         button(ctx, Config.legacyMenu ? "ON" : "OFF", 200, 216, 60, mx, my);
         button(ctx, "Reset theme", 318, 216, 100, mx, my);
+    }
+
+    private static int presetX(int i) {
+        return 124 + i * 34;
     }
 
     private void themeClick(int mx, int my) {
@@ -867,15 +1134,23 @@ public class MenuScreen extends BaseScreen {
             }
         }
         for (int i = 0; i < Theme.PRESETS.length; i++) {
-            if (inside(mx, my, 124 + i * 39, 166, 18, 18)) {
+            if (inside(mx, my, presetX(i), 166, 18, 18)) {
+                Config.themeRainbow = false;
                 Config.themeGray = Theme.PRESETS[i] < 0;
                 if (!Config.themeGray) Config.themeHue = Theme.PRESETS[i];
                 Config.save();
                 return;
             }
         }
+        if (inside(mx, my, 310, 112, 108, 18)) {
+            styling = true;
+            return;
+        }
         int shown = shownSize();
-        if (inside(mx, my, HUE_X, HUE_Y - 2, HUE_W, 14)) {
+        if (inside(mx, my, presetX(Theme.PRESETS.length), 166, 18, 18)) {
+            Config.themeRainbow = true;
+            Config.save();
+        } else if (inside(mx, my, HUE_X, HUE_Y - 2, HUE_W, 14)) {
             draggingHue = true;
             pickHue(mx);
         } else if (inside(mx, my, 200, 112, 18, 18)) {
@@ -890,15 +1165,88 @@ public class MenuScreen extends BaseScreen {
         } else if (inside(mx, my, 318, 216, 100, 18)) {
             Config.legacyMenu = false;
             Config.themeHue = Theme.PINK_HUE;
-            Config.themeGray = false;
+            Config.themeGray = Config.themeRainbow = false;
             Config.font = Config.DEFAULT_FONT;
             Config.menuSize = Config.DEFAULT_SIZE;
+            Config.resetList();
             Config.save();
         }
     }
 
+    private static final Setting[] LIST_NUMBERS = {Setting.LIST_SIZE, Setting.LIST_TRANSPARENCY, Setting.LIST_BACKGROUND};
+
+    /** How the list of enabled modules looks on your screen. */
+    private void stylePage(GuiGraphicsExtractor ctx, int mx, int my) {
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, "MODULE DISPLAY", 150, 20, 1.25f, 190, ink());
+        button(ctx, "Reset", 362, 16, 56, mx, my);
+        for (int i = 0; i < LIST_NUMBERS.length; i++) stepper(ctx, LIST_NUMBERS[i], 40 + i * 21, mx, my);
+
+        textFit(ctx, "Font", 126, 108, 1f, 150, ink());
+        button(ctx, "", 290, 103, 108, mx, my);
+        int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont);
+        Component font = Theme.apply(Component.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
+        ctx.text(font, font, 344 - font.width(font) / 2, 108, faded(ink()), Config.legacyMenu);
+        textFit(ctx, "Colored bar", 126, 129, 1f, 150, ink());
+        button(ctx, Config.listBar ? "ON" : "OFF", 290, 124, 108, mx, my);
+
+        textFit(ctx, "Color", 126, 150, 1f, 150, ink());
+        button(ctx, Config.listColor.equals("menu") ? "Same as menu" : "Its own", 290, 145, 108, mx, my);
+        for (int i = 0; i < Theme.PRESETS.length; i++) {
+            int x = presetX(i), hue = Theme.PRESETS[i];
+            if (Config.listColor.equals(listColor(hue)) || inside(mx, my, x, 170, 18, 18)) box(ctx, x - 2, 168, 22, 22, chosen());
+            box(ctx, x, 170, 18, 18, Theme.shift(0xFFFF8AE6, hue < 0 ? Theme.PINK_HUE : hue, hue < 0));
+        }
+        int last = presetX(Theme.PRESETS.length);
+        if (Config.listColor.equals("rainbow") || inside(mx, my, last, 170, 18, 18)) box(ctx, last - 2, 168, 22, 22, chosen());
+        rainbow(ctx, last, 170, 18);
+        for (int i = 0; i < HUE_W; i++) fill(ctx, HUE_X + i, 194, HUE_X + i + 1, 202, Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
+
+        // On something like the sky and grass, so you can tell how see-through it is
+        fill(ctx, 124, 207, 418, 224, 0xFF8DB4F2);
+        fill(ctx, 124, 224, 418, 240, 0xFF6F9A48);
+        clip(ctx, 207, 240);
+        EnabledList.preview(ctx, 412, 211);
+        ctx.disableScissor();
+        text(ctx, "Preview", 131, 212, 1f, WHITE);
+    }
+
+    private static String listColor(int preset) {
+        return preset < 0 ? "gray" : Integer.toString(preset);
+    }
+
+    private void styleClick(int mx, int my) {
+        if (steppersClick(LIST_NUMBERS, 40, 21, mx, my)) return;
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            styling = false;
+        } else if (inside(mx, my, 362, 16, 56, 18)) {
+            Config.resetList();
+        } else if (inside(mx, my, 290, 103, 108, 18)) { // the next one, and after the last the menu's again
+            int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont) + 1;
+            Config.listFont = f == Theme.FONTS.length ? "menu" : Theme.FONTS[f];
+        } else if (inside(mx, my, 290, 124, 108, 18)) {
+            Config.listBar = !Config.listBar;
+        } else if (inside(mx, my, 290, 145, 108, 18)) {
+            boolean same = Config.listColor.equals("menu");
+            Config.listColor = !same ? "menu" : Config.themeRainbow ? "rainbow" : listColor(Config.themeGray ? -1 : Config.themeHue);
+        } else if (inside(mx, my, presetX(Theme.PRESETS.length), 170, 18, 18)) {
+            Config.listColor = "rainbow";
+        } else if (inside(mx, my, HUE_X, 192, HUE_W, 12)) {
+            draggingListHue = true;
+            pickListHue(mx);
+        }
+        for (int i = 0; i < Theme.PRESETS.length; i++) {
+            if (inside(mx, my, presetX(i), 170, 18, 18)) Config.listColor = listColor(Theme.PRESETS[i]);
+        }
+        Config.save();
+    }
+
+    private void pickListHue(int mx) {
+        Config.listColor = Integer.toString(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
+    }
+
     private void pickHue(int mx) {
-        Config.themeGray = false;
+        Config.themeGray = Config.themeRainbow = false;
         Config.themeHue = Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359);
     }
 
@@ -914,6 +1262,11 @@ public class MenuScreen extends BaseScreen {
             dragPick((click.y() - top) / scale);
             return true;
         }
+        if (draggingFriends) {
+            layout();
+            dragFriends((click.y() - top) / scale);
+            return true;
+        }
         if (draggingProfiles) {
             layout();
             dragProfiles((click.y() - top) / scale);
@@ -922,6 +1275,11 @@ public class MenuScreen extends BaseScreen {
         if (draggingScroll) {
             layout();
             dragScroll((click.y() - top) / scale);
+            return true;
+        }
+        if (draggingListHue) {
+            layout();
+            pickListHue((int) ((click.x() - left) / scale));
             return true;
         }
         if (draggingHue) {
@@ -943,12 +1301,21 @@ public class MenuScreen extends BaseScreen {
             draggingPick = false;
             return true;
         }
+        if (draggingFriends) {
+            draggingFriends = false;
+            return true;
+        }
         if (draggingProfiles) {
             draggingProfiles = false;
             return true;
         }
         if (draggingScroll) {
             draggingScroll = false;
+            return true;
+        }
+        if (draggingListHue) {
+            draggingListHue = false;
+            Config.save();
             return true;
         }
         if (draggingHue) {
@@ -976,6 +1343,7 @@ public class MenuScreen extends BaseScreen {
             case HITBOXES: return Hitboxes.active;
             case AUTO_TOTEM: return AutoTotem.active;
             case KILL_AURA: return KillAura.active;
+            case AIM_ASSIST: return AimAssist.active;
             case BLOCK_ESP: return BlockEsp.active;
             case TRACERS: return Tracers.active;
             case ESP: return Esp.active;
@@ -1005,6 +1373,7 @@ public class MenuScreen extends BaseScreen {
             case HITBOXES: Hitboxes.toggle(); break;
             case AUTO_TOTEM: AutoTotem.toggle(); break;
             case KILL_AURA: KillAura.toggle(); break;
+            case AIM_ASSIST: AimAssist.toggle(); break;
             case BLOCK_ESP: BlockEsp.toggle(); break;
             case TRACERS: Tracers.toggle(); break;
             case ESP: Esp.toggle(); break;
@@ -1034,6 +1403,7 @@ public class MenuScreen extends BaseScreen {
             case HITBOXES: return QualityOfCraft.hitboxesKey;
             case AUTO_TOTEM: return QualityOfCraft.autoTotemKey;
             case KILL_AURA: return QualityOfCraft.killAuraKey;
+            case AIM_ASSIST: return QualityOfCraft.aimAssistKey;
             case BLOCK_ESP: return QualityOfCraft.blockEspKey;
             case TRACERS: return QualityOfCraft.tracersKey;
             case ESP: return QualityOfCraft.espKey;
@@ -1048,14 +1418,21 @@ public class MenuScreen extends BaseScreen {
 
     private void settings(GuiGraphicsExtractor ctx, int mx, int my) {
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, MODULES[module] + " SETTINGS", 150, 20, 1.25f, 268, ink());
+        textFit(ctx, moduleName(module) + " SETTINGS", 150, 20, 1.25f, 268, ink());
 
         if (module == FREECAM) {
             description(ctx, "Fly the camera while you stay still.",
                     "WASD, Space and Shift move, Sprint is faster.", "Click a player to spectate them.");
         } else if (module == SPEED) {
-            description(ctx, "Move at one fixed speed, in blocks",
-                    "per second. Walking is about 4.3,", "sprinting about 5.6.");
+            if (Config.speedAdded) {
+                description(ctx, "Move this much faster than normal, in",
+                        "blocks per second. Sprinting, potions", "and jumping still count.");
+            } else {
+                description(ctx, "Move at one fixed speed, in blocks",
+                        "per second. Walking is about 4.3,", "sprinting about 5.6.");
+            }
+            textFit(ctx, "Mode", 126, 97, 1f, 150, ink());
+            button(ctx, Config.speedAdded ? "ADDED" : "FLAT", 290, 92, 108, mx, my);
         } else if (module == AUTO_STEP) {
             description(ctx, "Walk straight up one-block ledges",
                     "like stairs, without jumping.", "Pauses while you sneak.");
@@ -1106,9 +1483,13 @@ public class MenuScreen extends BaseScreen {
             button(ctx, Config.totemStrict ? "Strict" : "Smart", 290, 92, 108, mx, my);
         } else if (module == KILL_AURA) {
             description(ctx, "Attacks everything on your lists that's in",
-                    "range, all around you, each time your", "weapon is charged. Skips your own pets.");
+                    "range, all around you, each time your", "weapon is charged. Skips friends and pets.");
             pickRow(ctx, "Target first", AURA_FIRST, 116, mx, my);
             pickRow(ctx, "Entity whitelist", AURA_PICKS, 140, mx, my);
+        } else if (module == AIM_ASSIST) {
+            description(ctx, "Turns you toward whatever on your list is",
+                    "closest to your crosshair, if you can see", "it and it's within this range and angle.");
+            pickRow(ctx, "Entity whitelist", AIM_PICKS, 164, mx, my);
         } else if (module == BLOCK_ESP) {
             description(ctx, "Highlights the blocks you pick through",
                     "walls. Each has its own color, and a", "tracer leading to it if you like.");
@@ -1117,10 +1498,12 @@ public class MenuScreen extends BaseScreen {
             description(ctx, "Draws a line from your crosshair to the",
                     "entities you pick, each in its own color.", "");
             pickRow(ctx, "Entities", TRACER_PICKS, 92, mx, my);
+            friendRows(ctx, Tracers.marks, mx, my);
         } else if (module == ESP) {
             description(ctx, "Outlines the entities you pick, even",
                     "through walls, each in its own color.", "");
             pickRow(ctx, "Entities", ESP_PICKS, 92, mx, my);
+            friendRows(ctx, Esp.marks, mx, my);
         } else if (module == LONG_JUMP) {
             description(ctx, "Jump this many times farther than normal.",
                     "Servers allow about 10 blocks a tick, so", "very long jumps come out shorter there.");
@@ -1197,7 +1580,7 @@ public class MenuScreen extends BaseScreen {
     private static Setting[] numbers(int module) {
         switch (module) {
             case FREECAM: return new Setting[] {Setting.FREECAM_SPEED, Setting.FREECAM_SPRINT};
-            case SPEED: return new Setting[] {Setting.SPEED};
+            case SPEED: return new Setting[] {Config.speedAdded ? Setting.ADDED_SPEED : Setting.SPEED};
             case FLY: return new Setting[] {Setting.FLY_SPEED};
             case CRITICAL: return new Setting[] {Setting.CRIT_CHANCE};
             case SPEED_MINE: return new Setting[] {Setting.MINE_SPEED};
@@ -1205,6 +1588,7 @@ public class MenuScreen extends BaseScreen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
+            case AIM_ASSIST: return new Setting[] {Setting.AIM_STRENGTH, Setting.AIM_RANGE, Setting.AIM_ANGLE};
             case LONG_JUMP: return new Setting[] {Setting.LONG_JUMP};
             case JUMP_POWER: return new Setting[] {Setting.JUMP_POWER};
             case AUTO_TOTEM: return Config.totemStrict ? new Setting[] {Setting.TOTEM_DELAY}
@@ -1239,6 +1623,11 @@ public class MenuScreen extends BaseScreen {
             naming = false;
             Profiles.rename(profile, typed);
         }
+        if (renaming >= 0) {
+            if (!typed.isBlank()) ModuleList.rename(renaming, typed); // or it keeps the one it had
+            renaming = -1;
+            Config.save();
+        }
         Setting setting = typing;
         typing = null;
         if (setting == null) return;
@@ -1255,26 +1644,34 @@ public class MenuScreen extends BaseScreen {
         centered(ctx, label, x + w / 2, y + 5, w - 4, ink());
     }
 
-    private void settingsClick(int mx, int my) {
-        listening = false;
-        Setting[] numbers = numbers(module);
+    /** Whether you clicked one of these numbers, or the buttons next to it. */
+    private boolean steppersClick(Setting[] numbers, int top, int apart, int mx, int my) {
         for (int i = 0; i < numbers.length; i++) {
             Setting setting = numbers[i];
-            int y = numbersY() + i * 24;
+            int y = top + i * apart;
             if (inside(mx, my, 290, y, 18, 18)) {
                 change(setting, setting.get() - setting.step);
-                return;
             } else if (inside(mx, my, 380, y, 18, 18)) {
                 change(setting, setting.get() + setting.step);
-                return;
             } else if (inside(mx, my, 311, y, 66, 18)) {
                 typing = setting;
                 typed = "";
-                return;
+            } else {
+                continue;
             }
+            return true;
         }
+        return false;
+    }
+
+    private void settingsClick(int mx, int my) {
+        listening = false;
+        if (steppersClick(numbers(module), numbersY(), 24, mx, my)) return;
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
+        } else if (module == SPEED && inside(mx, my, 290, 92, 108, 18)) {
+            Config.speedAdded = !Config.speedAdded;
+            Config.save();
         } else if (module == AUTO_TOTEM && inside(mx, my, 290, 92, 108, 18)) {
             Config.totemStrict = !Config.totemStrict;
             Config.save();
@@ -1300,10 +1697,18 @@ public class MenuScreen extends BaseScreen {
             pick(HITBOX_PICKS);
         } else if (module >= BLOCK_ESP && module <= ESP && inside(mx, my, 290, 92, 108, 18)) {
             pick(module == BLOCK_ESP ? BLOCK_PICKS : module == TRACERS ? TRACER_PICKS : ESP_PICKS);
+        } else if ((module == ESP || module == TRACERS) && inside(mx, my, 290, 116, 108, 18)) {
+            Marks marks = module == ESP ? Esp.marks : Tracers.marks;
+            marks.showFriends = !marks.showFriends;
+            Config.save();
+        } else if ((module == ESP || module == TRACERS) && inside(mx, my, 290, 140, 108, 18)) {
+            color((module == ESP ? Esp.marks : Tracers.marks).friend, "Friends", false);
         } else if (module == KILL_AURA && inside(mx, my, 290, 116, 108, 18)) {
             pick(AURA_FIRST);
         } else if (module == KILL_AURA && inside(mx, my, 290, 140, 108, 18)) {
             pick(AURA_PICKS);
+        } else if (module == AIM_ASSIST && inside(mx, my, 290, 164, 108, 18)) {
+            pick(AIM_PICKS);
         } else if (module == FLY && inside(mx, my, 290, 116, 108, 18)) {
             Config.flyInstant = !Config.flyInstant;
             Fly.restart();
@@ -1321,15 +1726,15 @@ public class MenuScreen extends BaseScreen {
         }
     }
 
-    /** Auto Totem's mode comes before its numbers. */
+    /** The mode of Auto Totem and Speed comes before their numbers. */
     private int numbersY() {
-        return module == AUTO_TOTEM ? 116 : 92;
+        return module == AUTO_TOTEM || module == SPEED ? 116 : 92;
     }
 
     /** Some have extra rows, so their keybind sits lower. */
     private int keyY() {
-        if (module == AUTO_TOTEM && !Config.totemStrict) return 194;
-        return module == FLY || module == KILL_AURA || module == SPECTATE ? 170 : 145;
+        if (module == AUTO_TOTEM && !Config.totemStrict || module == AIM_ASSIST) return 194;
+        return module == FLY || module == KILL_AURA || module == SPECTATE || module == ESP || module == TRACERS ? 170 : 145;
     }
 
     private void bind(KeyEvent key) {
@@ -1338,7 +1743,7 @@ public class MenuScreen extends BaseScreen {
             if (key.key() == InputConstants.KEY_ESCAPE) return; // Esc: the menu always needs a key
             for (int i = 0; i < MODULE_COUNT; i++) {
                 if (!moduleKey(i).matches(key)) continue;
-                takenBy = MODULES[i];
+                takenBy = moduleName(i);
                 return;
             }
         } else if (QualityOfCraft.openKey.matches(key)) {
@@ -1354,11 +1759,24 @@ public class MenuScreen extends BaseScreen {
         if (animation.isClosing()) return true;
         animation.endPreview();
         finishTyping(); // clicking anywhere else keeps what you typed
+        if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT && tab == 0 && !settingsOpen) {
+            layout();
+            int mx = (int) ((click.x() - left) / scale), my = (int) ((click.y() - top) / scale);
+            optionsFor = -1;
+            finishTyping();
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; inList(my) && i < order.size(); i++) {
+                if (inside(mx, my, cellX(i), cellY(i), CELL_W, CELL_H)) openOptions(order.get(i), mx, my);
+            }
+            return true;
+        }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            confirmed = confirming; // clicking anything else cancels it
+            confirming = null;
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
-                if (settingsOpen && picking && coloring != null) {
+                if (settingsOpen && coloring != null) {
                     coloring = null;
                 } else if (settingsOpen && picking) {
                     openPicker(false);
@@ -1367,6 +1785,8 @@ public class MenuScreen extends BaseScreen {
                     listening = false;
                 } else if (tab == PROFILES && profile != null) {
                     openProfile(null);
+                } else if (tab == THEME && styling) {
+                    styling = false;
                 } else {
                     onClose();
                 }
@@ -1374,9 +1794,19 @@ public class MenuScreen extends BaseScreen {
             }
             int mx = (int) ((sx - left) / scale);
             int my = (int) ((sy - top) / scale);
+            if (optionsFor >= 0) { // picks one of them, or closes them
+                if (inside(mx, my, optionsX, optionsY + 2, OPTION_W, optionsHeight() - 4)) optionsClick(mx, my);
+                optionsFor = -1;
+                return true;
+            }
             for (int i = 0; i < TABS.length; i++) {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
+                    styling = false;
+                    people = null;
+                    befriending = false;
+                    friendName = "";
+                    friendScroll = 0;
                     openPicker(false);
                     openProfile(null);
                     settingsOpen = false;
@@ -1389,17 +1819,23 @@ public class MenuScreen extends BaseScreen {
                 configClick(mx, my);
                 return true;
             }
+            if (tab == FRIENDS) {
+                friendsClick(mx, my);
+                return true;
+            }
             if (tab == PROFILES) {
                 if (profile != null) profileClick(mx, my);
                 else profilesClick(mx, my);
                 return true;
             }
             if (tab == THEME) {
-                themeClick(mx, my);
+                if (styling) styleClick(mx, my);
+                else themeClick(mx, my);
                 return true;
             }
             if (tab == 0 && settingsOpen) {
-                if (picking) pickerClick(mx, my);
+                if (coloring != null) colorClick(mx, my);
+                else if (picking) pickerClick(mx, my);
                 else settingsClick(mx, my);
                 return true;
             }
@@ -1408,15 +1844,16 @@ public class MenuScreen extends BaseScreen {
                 dragScroll(my);
                 return true;
             }
-            for (int i = 0; tab == 0 && inList(my) && i < MODULES.length; i++) {
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; tab == 0 && inList(my) && i < order.size(); i++) {
                 int x = cellX(i), y = cellY(i);
                 if (inside(mx, my, x + CELL_W - 23, y + 6, 17, 17)) {
-                    module = i;
+                    module = order.get(i);
                     settingsOpen = true;
                     return true;
                 }
                 if (inside(mx, my, x, y, CELL_W, CELL_H)) {
-                    toggle(i);
+                    toggle(order.get(i));
                     return true;
                 }
             }
@@ -1432,9 +1869,18 @@ public class MenuScreen extends BaseScreen {
             bind(key);
             return true;
         }
-        if (naming) {
+        if (befriending) {
+            if (key.key() == InputConstants.KEY_RETURN || key.key() == InputConstants.KEY_NUMPADENTER) befriend(); // either Enter key, ready for another
+            if (key.key() == InputConstants.KEY_ESCAPE) befriending = false; // Esc
+            if (key.key() == InputConstants.KEY_BACKSPACE && !friendName.isEmpty()) friendName = friendName.substring(0, friendName.length() - 1); // Backspace
+            return true;
+        }
+        if (naming || renaming >= 0) {
             if (key.key() == InputConstants.KEY_RETURN || key.key() == InputConstants.KEY_NUMPADENTER) finishTyping(); // either Enter key
-            if (key.key() == InputConstants.KEY_ESCAPE) naming = false; // Esc
+            if (key.key() == InputConstants.KEY_ESCAPE) { // Esc
+                naming = false;
+                renaming = -1;
+            }
             if (key.key() == InputConstants.KEY_BACKSPACE && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
             return true;
         }
@@ -1448,11 +1894,19 @@ public class MenuScreen extends BaseScreen {
             if (key.key() == InputConstants.KEY_BACKSPACE && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
             return true;
         }
+        if (optionsFor >= 0 && key.key() == InputConstants.KEY_ESCAPE) { // Esc
+            optionsFor = -1;
+            return true;
+        }
+        if (tab == THEME && styling && typing == null && key.key() == InputConstants.KEY_ESCAPE) { // Esc goes back to the rest of the theme
+            styling = false;
+            return true;
+        }
+        if (settingsOpen && coloring != null) {
+            if (key.key() == InputConstants.KEY_ESCAPE) coloring = null; // Esc goes back
+            return true;
+        }
         if (settingsOpen && picking) {
-            if (coloring != null) {
-                if (key.key() == InputConstants.KEY_ESCAPE) coloring = null; // Esc goes back to the list
-                return true;
-            }
             if (key.key() == InputConstants.KEY_ESCAPE) openPicker(false); // Esc
             if (key.key() == InputConstants.KEY_BACKSPACE && !search.isEmpty()) { // Backspace
                 search(search.substring(0, search.length() - 1));
@@ -1479,7 +1933,7 @@ public class MenuScreen extends BaseScreen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private static int faded(int color) {
+    static int faded(int color) {
         return alpha >= 1 ? color : (int) ((color >>> 24) * alpha) << 24 | color & 0xFFFFFF;
     }
 

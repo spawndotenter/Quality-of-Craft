@@ -2,20 +2,25 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 
 | Minecraft | Java | Jar |
 |---|---|---|
-| 1.21.11 | 21+ | `quality-of-craft-1.2.3-mc1.21.11.jar` |
-| 26.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.jar` |
-| 26.1.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.1.jar` |
-| 26.1.2 | 25+ | `quality-of-craft-1.2.3-mc26.1.2.jar` |
-| 26.2 | 25+ | `quality-of-craft-1.2.3-mc26.2.jar` |
-| 26.3 | 25+ | `quality-of-craft-1.2.3-mc26.3.jar` |
-| 26.4 | 25+ | `quality-of-craft-1.2.3-mc26.4.jar` |
-| 26.4.1 | 25+ | `quality-of-craft-1.2.3-mc26.4.1.jar` |
+| 1.21.11 | 21+ | `quality-of-craft-1.3.0-mc1.21.11.jar` |
+| 26.1 | 25+ | `quality-of-craft-1.3.0-mc26.1.jar` |
+| 26.1.1 | 25+ | `quality-of-craft-1.3.0-mc26.1.1.jar` |
+| 26.1.2 | 25+ | `quality-of-craft-1.3.0-mc26.1.2.jar` |
+| 26.2 | 25+ | `quality-of-craft-1.3.0-mc26.2.jar` |
+| 26.3 | 25+ | `quality-of-craft-1.3.0-mc26.3.jar` |
+| 26.4 | 25+ | `quality-of-craft-1.3.0-mc26.4.jar` |
+| 26.4.1 | 25+ | `quality-of-craft-1.3.0-mc26.4.1.jar` |
 
-**New since 1.2.1**
-- ESP outlines the shape of a player or mob instead of drawing a box around it
-- Rainbow, a new choice in the color settings of ESP, Tracers and Block ESP
-- Click a player in Freecam to spectate them. Freecam has a crosshair now.
-- The title screen tells you when there's a new version, with a link to its page. The mod looks for one when the game starts, on spawndotenter.men or this GitHub page, and never downloads anything by itself.
+**New since 1.2.3**
+- **Aim Assist**, a new module that turns your view toward the closest target on its list. It's on the N key.
+- **Friends** tab: Kill Aura, Aim Assist and Auto Swing leave your friends alone, and ESP and Tracers can show them in their own color or not at all
+- The modules that are on show in the top right of your screen, with your status effects on the left. Change how they look in Theme > Module display, or hide them in Config.
+- Right-click a module to favorite it, which puts it at the top of the list, or to rename it
+- Speed can add to your normal speed instead of always going the same speed
+- Rainbow theme, and a rainbow square in every color picker
+- Profiles can save module names, and Save asks before it replaces a profile
+- Config can hide the popup about turning a module on or off
+- A new look for the "New version" button on the title screen
 
 **Good to know**
 - On a server, lava still burns you with Jesus on. Use Fire Resistance. Water is fine, and so is lava in singleplayer.

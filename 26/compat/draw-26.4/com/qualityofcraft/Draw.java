@@ -41,4 +41,23 @@ final class Draw {
             int w, int h, int regionW, int regionH, int imageW, int imageH, int color) {
         ctx.blit(GuiPipeline.TEXTURED, image, x, y, u, v, w, h, regionW, regionH, imageW, imageH, color);
     }
+
+    static void sprite(GuiGraphicsExtractor ctx, Identifier sprite, int x, int y, int w, int h, int color) {
+        ctx.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, w, h, color);
+    }
+
+    /** The enabled modules are where the game shows your status effects, so those go to the left. */
+    static void replaceEffects() {
+        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, effects -> new HudElement() {
+            @Override
+            public void update(DeltaTracker delta) {
+                effects.update(delta);
+            }
+
+            @Override
+            public void extractRenderState(GuiGraphicsExtractor ctx) {
+                if (!EnabledList.isShown() && !Config.hideEffects) effects.extractRenderState(ctx);
+            }
+        });
+    }
 }

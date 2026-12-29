@@ -15,9 +15,25 @@ public final class Theme {
     // Pink, purple, blue, teal, green, gold, red, gray
     public static final int[] PRESETS = {PINK_HUE, 270, 215, 175, 125, 38, 352, -1};
 
+    private static final int ROUND = 12000; // milliseconds for the rainbow to go through all its colors
+
     /** Recolors one of the original pink/plum colors to the chosen hue. */
     public static int color(int argb) {
-        return shift(argb, Config.themeHue, Config.themeGray);
+        return Config.themeRainbow ? rainbow(argb) : shift(argb, Config.themeHue, Config.themeGray);
+    }
+
+    /** The same for the list of modules that are on, which can have a color of its own. */
+    static int list(int argb) {
+        switch (Config.listColor) {
+            case "menu": return color(argb);
+            case "rainbow": return rainbow(argb);
+            case "gray": return shift(argb, PINK_HUE, true);
+            default: return shift(argb, Integer.parseInt(Config.listColor), false);
+        }
+    }
+
+    private static int rainbow(int argb) {
+        return shift(argb, (int) (System.currentTimeMillis() % ROUND * 360 / ROUND), false);
     }
 
     public static int shift(int argb, int hue, boolean gray) {

@@ -23,7 +23,7 @@ public final class AutoSwing {
         if (player == null || player.isUsingItem()) return false; // don't interrupt eating or blocking
         if (!(client.hitResult instanceof EntityHitResult)) return false;
         Entity target = ((EntityHitResult) client.hitResult).getEntity();
-        if (!(target instanceof LivingEntity) || !target.isAlive() || target instanceof ArmorStand) return false;
+        if (!(target instanceof LivingEntity) || !target.isAlive() || Friends.is(target) || target instanceof ArmorStand) return false;
         if (target instanceof TamableAnimal && ((TamableAnimal) target).isOwnedBy(player)) return false; // your pet
         return player.getAttackStrengthScale(0) >= 1;
     }

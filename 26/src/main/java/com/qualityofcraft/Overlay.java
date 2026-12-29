@@ -49,7 +49,7 @@ public final class Overlay {
             if (!Tracers.active) return;
             for (Entity entity : client.level.entitiesForRendering()) {
                 if (entity == client.player || entity.isRemoved() || Spectate.isEyes(entity)) continue;
-                Marks.Mark mark = Tracers.marks.all.get(Hitboxes.id(entity.getType()));
+                Marks.Mark mark = Tracers.marks.of(entity);
                 if (mark == null) continue;
                 Vec3 pos = entity.getPosition(camera.getCameraEntityPartialTicks(client.getDeltaTracker())); // smooth between ticks
                 AABB hitbox = entity.getBoundingBox().move(

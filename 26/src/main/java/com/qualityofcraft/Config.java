@@ -14,6 +14,8 @@ public final class Config {
     public static int speed = 10;
     public static int fastSpeed = 30;
     public static double moveSpeed = 6.5; // Speed module, blocks per second
+    public static double addedSpeed = 2;
+    public static boolean speedAdded; // on top of your normal speed, instead of one flat speed
     public static int flySpeed = 1; // times creative flying speed
     public static int critChance = 100; // percent
     public static int mineSpeed = 5;     // times the normal mining speed
@@ -30,17 +32,39 @@ public final class Config {
     public static boolean hungerSprint = true, hungerGround = true; // what Anti-Hunger keeps from the server
     public static boolean spectateStop = true; // when you take damage
     public static int auraTargets = 1; // attacked at once
+    public static double aimStrength = 4, aimRange = 6; // Aim Assist
+    public static int aimAngle = 60; // how far from your crosshair a target can be
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
     public static String openAnimation = "instant"; // one of MenuAnimation.NAMES
     public static String closeAnimation = "instant";
     public static int openMs = 500, closeMs = 500, blurMs = 500; // how long each one takes
+    public static boolean hideEnabled; // the modules that are on, in the corner of the screen
+    public static boolean hidePopups;  // about turning a module on or off with its key
+    public static boolean hideEffects; // your status effects, which are on the left while the modules are shown
     public static boolean blur = true;      // the background, while the menu is open
     public static boolean blurFade = false; // or all at once
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
+    public static boolean themeRainbow; // going through every color, instead of one
+    // How the list of enabled modules looks
+    public static int listSize, listTransparency, listBackground; // percent
+    public static String listColor, listFont; // "menu" for the same as the menu. Colors are a hue, "gray" or "rainbow"
+    public static boolean listBar;
+
+    static {
+        resetList();
+    }
+
+    static void resetList() {
+        listSize = 65;
+        listTransparency = listBackground = 0;
+        listColor = listFont = "menu";
+        listBar = true;
+    }
+
     public static boolean legacyMenu; // the dark look of 1.0.0
     public static final String DEFAULT_FONT = "rounded";
     public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
@@ -69,6 +93,8 @@ public final class Config {
             speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
             fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
             moveSpeed = Double.parseDouble(p.getProperty("speed.speed", "6.5"));
+            addedSpeed = Double.parseDouble(p.getProperty("speed.added", "2"));
+            speedAdded = p.getProperty("speed.mode", "flat").equals("added");
             flySpeed = Integer.parseInt(p.getProperty("fly.speed", "1"));
             critChance = Integer.parseInt(p.getProperty("critical.chance", "100"));
             mineSpeed = Integer.parseInt(p.getProperty("speedMine.speed", "5"));
@@ -84,11 +110,28 @@ public final class Config {
             totemFall = Boolean.parseBoolean(p.getProperty("autoTotem.fall", "true"));
             totemExplosion = Boolean.parseBoolean(p.getProperty("autoTotem.explosion", "true"));
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
+            aimStrength = Double.parseDouble(p.getProperty("aimAssist.strength", "4"));
+            aimRange = Double.parseDouble(p.getProperty("aimAssist.range", "6"));
+            aimAngle = Integer.parseInt(p.getProperty("aimAssist.angle", "60"));
             longJump = Double.parseDouble(p.getProperty("longJump.distance", "2"));
             jumpPower = Double.parseDouble(p.getProperty("jumpPower.height", "2"));
             hungerSprint = Boolean.parseBoolean(p.getProperty("antiHunger.sprint", "true"));
             hungerGround = Boolean.parseBoolean(p.getProperty("antiHunger.ground", "true"));
             spectateStop = Boolean.parseBoolean(p.getProperty("spectate.stopWhenHurt", "true"));
+            Friends.load(java.util.Arrays.asList(p.getProperty("friends.names", "").split(",")));
+            for (Marks marks : new Marks[] {Esp.marks, Tracers.marks}) {
+                String name = marks == Esp.marks ? "esp" : "tracers";
+                marks.showFriends = Boolean.parseBoolean(p.getProperty(name + ".friends", "true"));
+                marks.friend = Marks.Mark.parse(p.getProperty(name + ".friendColor", String.format("%06X", Marks.FRIEND)));
+            }
+            listSize = Integer.parseInt(p.getProperty("theme.list.size", "65"));
+            listTransparency = Integer.parseInt(p.getProperty("theme.list.transparency", "0"));
+            listBackground = Integer.parseInt(p.getProperty("theme.list.background", "0"));
+            listBar = Boolean.parseBoolean(p.getProperty("theme.list.bar", "true"));
+            String color = p.getProperty("theme.list.color", "menu"), look = p.getProperty("theme.list.font", "menu");
+            listColor = color.matches("gray|rainbow|\\d{1,3}") ? color : "menu";
+            listFont = java.util.Arrays.asList(Theme.FONTS).contains(look) ? look : "menu";
+            ModuleList.read(p);
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
                 if (p.containsKey(key)) marks(key).load(p.getProperty(key));
@@ -98,6 +141,9 @@ public final class Config {
             }
             if (p.containsKey("killAura.whitelist")) {
                 Hitboxes.fill(KillAura.whitelist, java.util.Arrays.asList(p.getProperty("killAura.whitelist").split(",")));
+            }
+            if (p.containsKey("aimAssist.whitelist")) {
+                Hitboxes.fill(AimAssist.whitelist, java.util.Arrays.asList(p.getProperty("aimAssist.whitelist").split(",")));
             }
             Hitboxes.setTargets(java.util.Arrays.asList(
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
@@ -109,11 +155,16 @@ public final class Config {
             openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));
             closeMs = clampTime(Integer.parseInt(p.getProperty("menu.closeMs", "500")));
             blurMs = clampTime(Integer.parseInt(p.getProperty("menu.blurMs", "500")));
+            hideEnabled = Boolean.parseBoolean(p.getProperty("menu.hideEnabled",
+                    p.getProperty("menu.showEnabled", "true").equals("false") ? "true" : "false")); // its name in 1.3.2
+            hidePopups = Boolean.parseBoolean(p.getProperty("menu.hidePopups", "false"));
+            hideEffects = Boolean.parseBoolean(p.getProperty("menu.hideEffects", "false"));
             blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
             blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
             legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
+            themeRainbow = Boolean.parseBoolean(p.getProperty("theme.rainbow", "false"));
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
             menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, MAX_SIZE);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
@@ -142,6 +193,8 @@ public final class Config {
         p.setProperty("freecam.speed", Integer.toString(speed));
         p.setProperty("freecam.fastSpeed", Integer.toString(fastSpeed));
         p.setProperty("speed.speed", Double.toString(moveSpeed));
+        p.setProperty("speed.added", Double.toString(addedSpeed));
+        p.setProperty("speed.mode", speedAdded ? "added" : "flat");
         p.setProperty("fly.speed", Integer.toString(flySpeed));
         p.setProperty("critical.chance", Integer.toString(critChance));
         p.setProperty("speedMine.speed", Integer.toString(mineSpeed));
@@ -163,6 +216,22 @@ public final class Config {
         p.setProperty("antiHunger.sprint", Boolean.toString(hungerSprint));
         p.setProperty("antiHunger.ground", Boolean.toString(hungerGround));
         p.setProperty("spectate.stopWhenHurt", Boolean.toString(spectateStop));
+        p.setProperty("aimAssist.strength", Double.toString(aimStrength));
+        p.setProperty("aimAssist.range", Double.toString(aimRange));
+        p.setProperty("aimAssist.angle", Integer.toString(aimAngle));
+        p.setProperty("aimAssist.whitelist", String.join(",", AimAssist.whitelist));
+        p.setProperty("theme.list.size", Integer.toString(listSize));
+        p.setProperty("theme.list.transparency", Integer.toString(listTransparency));
+        p.setProperty("theme.list.background", Integer.toString(listBackground));
+        p.setProperty("theme.list.bar", Boolean.toString(listBar));
+        p.setProperty("theme.list.color", listColor);
+        p.setProperty("theme.list.font", listFont);
+        ModuleList.write(p);
+        p.setProperty("friends.names", String.join(",", Friends.names));
+        p.setProperty("esp.friends", Boolean.toString(Esp.marks.showFriends));
+        p.setProperty("esp.friendColor", Esp.marks.friend.save());
+        p.setProperty("tracers.friends", Boolean.toString(Tracers.marks.showFriends));
+        p.setProperty("tracers.friendColor", Tracers.marks.friend.save());
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
@@ -176,10 +245,14 @@ public final class Config {
         p.setProperty("menu.closeMs", Integer.toString(closeMs));
         p.setProperty("menu.blurMs", Integer.toString(blurMs));
         p.setProperty("menu.blur", Boolean.toString(blur));
+        p.setProperty("menu.hideEnabled", Boolean.toString(hideEnabled));
+        p.setProperty("menu.hidePopups", Boolean.toString(hidePopups));
+        p.setProperty("menu.hideEffects", Boolean.toString(hideEffects));
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
         p.setProperty("theme.legacy", Boolean.toString(legacyMenu));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
+        p.setProperty("theme.rainbow", Boolean.toString(themeRainbow));
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);
         p.setProperty("theme.defaults", "2");

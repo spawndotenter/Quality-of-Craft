@@ -39,6 +39,7 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyMapping jumpPowerKey;
     public static KeyMapping antiHungerKey;
     public static KeyMapping toggleSneakKey;
+    public static KeyMapping aimAssistKey;
     public static KeyMapping spectateKey;
     public static KeyMapping spectatePreviousKey;
     public static KeyMapping spectateNextKey;
@@ -54,6 +55,8 @@ public class QualityOfCraft implements ClientModInitializer {
         speedKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.speed", InputConstants.KEY_G, category));
         int none = InputConstants.UNKNOWN.getValue(); // no key until you pick one
+        aimAssistKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.aim", InputConstants.KEY_N, category));
         autoStepKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.auto_step", none, category));
         flyKey = KeyMappingHelper.registerKeyMapping(
@@ -106,18 +109,20 @@ public class QualityOfCraft implements ClientModInitializer {
         Updates.check(MenuScreen.versionOf("quality_of_craft"));
         Profiles.find();
         XRay.register();
+        Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "enabled"), EnabledList::render);
         Draw.hud(Identifier.fromNamespaceAndPath("quality_of_craft", "toast"), Toast::render);
+        Draw.replaceEffects();
         Draw.belowToast();
         // Round button in the top right of the title screen and pause menu, and next to it whether there's a new version
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof TitleScreen || screen instanceof PauseScreen) {
-                Screens.getWidgets(screen).add(
-                        new MenuButton(screen, width - MenuButton.SIZE - 8, 8));
-            }
-            if (screen instanceof TitleScreen) {
-                NewsButton news = new NewsButton(width - MenuButton.SIZE - 16, 9);
+            int x = width - MenuButton.SIZE - 8, y = 8;
+            if (screen instanceof TitleScreen) { // first, so the round button ends up on top
+                NewsButton news = new NewsButton(x, y);
                 Screens.getWidgets(screen).add(news);
                 ScreenEvents.afterTick(screen).register(open -> news.update());
+            }
+            if (screen instanceof TitleScreen || screen instanceof PauseScreen) {
+                Screens.getWidgets(screen).add(new MenuButton(screen, x, y));
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -130,6 +135,7 @@ public class QualityOfCraft implements ClientModInitializer {
             PacketMine.tick(client);
             AutoTotem.tick(client);
             KillAura.tick(client);
+            AimAssist.tick(client);
             BlockEsp.tick(client);
             onKey(client, autoStepKey, "Auto Step", AutoStep::toggle, () -> AutoStep.active);
             onKey(client, jesusKey, "Jesus", Jesus::toggle, () -> Jesus.active);
@@ -151,6 +157,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, jumpPowerKey, "Jump Power", JumpPower::toggle, () -> JumpPower.active);
             onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
             onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
+            onKey(client, aimAssistKey, "Aim Assist", AimAssist::toggle, () -> AimAssist.active);
             onKey(client, spectateKey, "Spectate", Spectate::toggle, () -> Spectate.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
@@ -171,7 +178,7 @@ public class QualityOfCraft implements ClientModInitializer {
             boolean before = active.getAsBoolean();
             toggle.run();
             if (active.getAsBoolean() == before && Toast.isSaying()) continue; // it said why not
-            Toast.show(key.getTranslatedKeyMessage(), name, active.getAsBoolean());
+            if (!Config.hidePopups) Toast.show(key.getTranslatedKeyMessage(), MenuScreen.nameOf(key, name), active.getAsBoolean());
         }
     }
 }

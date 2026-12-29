@@ -105,6 +105,54 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(15);
     }
 
+    /** For Alice and bob: whether Kill Aura would hit them, and what color ESP and Tracers show them in. */
+    private String friendly() {
+        return game.computeOnClient(mc -> {
+            StringBuilder got = new StringBuilder();
+            for (int i = 0; i < 2; i++) {
+                var fake = mc.level.getEntity(1_000_000 + i);
+                Marks.Mark tracer = Tracers.marks.of(fake);
+                got.append(fake.getScoreboardName()).append(' ').append(KillAura.fair(mc.player, fake)).append(' ');
+                if (Esp.active) got.append(Integer.toHexString(Esp.color(fake))).append(' ');
+                got.append(Integer.toHexString(tracer.rgb())).append(' ');
+            }
+            return got.toString();
+        });
+    }
+
+    /** How many degrees off the husk's middle you're aiming, to the side. */
+    private double[] aim() {
+        return new double[] {me(p -> Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() + 45)))};
+    }
+
+    /** Waits for Aim Assist to get there: where you're aiming then, and how many ticks it took. */
+    private double[] assisted() {
+        int ticks = 0;
+        while (ticks < 400 && aim()[0] > 1) {
+            game.waitTick();
+            ticks++;
+        }
+        game.waitTicks(2);
+        return new double[] {aim()[0], ticks};
+    }
+
+    /** Blocks per second while walking or sprinting in a straight line. */
+    private double pace(boolean sprint) {
+        arena();
+        run("tp @a 0.5 100 -11 0 0");
+        game.waitTicks(5);
+        if (sprint) input.holdKey(InputConstants.KEY_LCONTROL);
+        input.holdKey(W);
+        game.waitTicks(15);
+        double z = me(p -> p.getZ());
+        game.waitTicks(20);
+        double moved = me(p -> p.getZ()) - z;
+        input.releaseKey(W);
+        if (sprint) input.releaseKey(InputConstants.KEY_LCONTROL);
+        game.waitTicks(5);
+        return moved;
+    }
+
     private float health() {
         return serverMe(LivingEntity::getHealth);
     }
@@ -142,10 +190,14 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private void clickGui(double x, double y) {
+        clickGui(x, y, LEFT);
+    }
+
+    private void clickGui(double x, double y, int button) {
         double scale = game.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
         input.setCursorPos(x * scale, y * scale);
         game.waitTick();
-        input.pressMouse(LEFT);
+        input.pressMouse(button);
         game.waitTick();
     }
 
@@ -430,6 +482,38 @@ public class PlayTest implements FabricClientGameTest {
             game.waitTicks(3);
             check("~ closes it", game.computeOnClient(mc -> ScreenAccess.get(mc) == null), "");
         });
+        section("speed modes", () -> {
+            double walk = pace(false), sprint = pace(true);
+            on(() -> { Speed.active = true; Config.speedAdded = true; Config.addedSpeed = 2; });
+            double walkMore = pace(false), sprintMore = pace(true);
+            check("added speed goes on top", Math.abs(walkMore - walk - 2) < 0.15 && Math.abs(sprintMore - sprint - 2) < 0.15,
+                    walk + " -> " + walkMore + ", sprinting " + sprint + " -> " + sprintMore);
+            on(() -> Config.speedAdded = false);
+            double flat = pace(false), flatSprint = pace(true);
+            check("flat speed is always the same", Math.abs(flat - 6.5) < 0.1 && Math.abs(flatSprint - 6.5) < 0.1, flat + ", " + flatSprint);
+            on(() -> Speed.active = false);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(1);
+            game.takeScreenshot("settings-speed");
+            clickMenu(344, 101); // mode
+            clickMenu(389, 125); // plus
+            game.waitTicks(1);
+            game.takeScreenshot("settings-speed-added");
+            String kept = game.computeOnClient(mc -> {
+                Config.speedAdded = false;
+                Config.addedSpeed = 9;
+                Config.load();
+                return Config.speedAdded + " " + Config.addedSpeed + " " + Config.moveSpeed;
+            });
+            check("the mode and both speeds are kept", kept.equals("true 2.5 6.5"), kept);
+            clickMenu(344, 101);
+            check("and it goes back", game.computeOnClient(mc -> !Config.speedAdded && Setting.SPEED.get() == 6.5), "");
+            on(() -> { Config.addedSpeed = 2; Config.save(); });
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
         section("fall damage", () -> {
             arena();
             float normal = drop(12);
@@ -612,7 +696,7 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private double typeSpeed(String number) {
-        clickMenu(344, 101);
+        clickMenu(344, 125);
         input.typeChars(number);
         game.waitTicks(1);
         if (number.equals("250")) game.takeScreenshot("typing");
@@ -724,9 +808,9 @@ public class PlayTest implements FabricClientGameTest {
         clickMenu(180, 73);
         game.takeScreenshot("block-search");
         clickMenu(257, 73); // its color
-        clickMenu(272, 74); // the fifth swatch
-        clickMenu(364, 157);
-        clickMenu(364, 133); // rainbow
+        clickMenu(256, 74); // the fifth swatch
+        clickMenu(364, 133);
+        clickMenu(406, 74); // rainbow
         game.waitTicks(5);
         game.takeScreenshot("block-color");
         String rainbow = game.computeOnClient(mc -> {
@@ -735,7 +819,7 @@ public class PlayTest implements FabricClientGameTest {
             return mark.rainbow + " " + (mark.rgb() != mark.color) + " " + again.all.get("minecraft:deepslate_gold_ore").rainbow + " " + BlockEsp.marks.save();
         });
         check("rainbow", rainbow.startsWith("true true true ") && rainbow.contains("gold_ore=155FFFF+"), rainbow);
-        clickMenu(272, 74); // picking a color ends it
+        clickMenu(256, 74); // picking a color ends it
         check("picking a block, its color and tracer", game.computeOnClient(mc -> BlockEsp.marks.save())
                 .contains("gold_ore=55FFFF+"), game.computeOnClient(mc -> BlockEsp.marks.save()));
         on(() -> {
@@ -803,17 +887,26 @@ public class PlayTest implements FabricClientGameTest {
 
         on(first);
         clickMenu(200, 55); // open it
-        for (int y : new int[] {122, 145, 168}) clickMenu(364, y);
+        for (int y : new int[] {117, 137, 157}) clickMenu(364, y);
         on(second);
         clickMenu(271, 201); // load
         check("theme, config and keybinds too", setup().equals(a + blue), setup());
         game.takeScreenshot("profile-all");
         on(second);
-        clickMenu(171, 201); // save
+        clickMenu(171, 201); // save, which has to ask by now
+        game.waitTicks(1);
+        game.takeScreenshot("profile-confirm");
+        on(first);
+        clickMenu(271, 201); // loading instead cancels it
+        check("saving asks first", setup().equals(a + blue), setup());
+        on(second);
+        clickMenu(171, 201);
+        clickMenu(171, 201);
+        game.takeScreenshot("profile-saved");
         on(first);
         clickMenu(271, 201);
         check("saving updates it", setup().equals(b + pink), setup());
-        clickMenu(364, 122); // theme off
+        clickMenu(364, 117); // theme off
         on(first);
         clickMenu(271, 201);
         check("parts you leave out stay as they are", setup().equals(b + " | 215 code | instant false | key.keyboard.g"), setup());
@@ -821,6 +914,30 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(1);
 
         clickMenu(133, 25);
+        clickMenu(364, 25); // a new one, which the first save is for
+        input.pressKey(InputConstants.KEY_RETURN);
+        on(() -> Config.moveSpeed = 12);
+        clickMenu(171, 201);
+        on(() -> Config.moveSpeed = 13);
+        clickMenu(171, 201); // asks
+        game.waitTicks(1);
+        clickMenu(300, 235); // nothing there, so it only cancels
+        clickMenu(171, 201); // asks again
+        on(() -> Config.moveSpeed = 14);
+        input.pressKey(ESC);
+        clickMenu(314, 85); // the button in the list asks too
+        game.waitTicks(1);
+        game.takeScreenshot("profiles-confirm");
+        on(() -> Profiles.load(Profiles.all.get(1)));
+        double once = game.computeOnClient(mc -> Config.moveSpeed);
+        on(() -> Config.moveSpeed = 15);
+        clickMenu(314, 85);
+        on(() -> { Config.moveSpeed = 16; Profiles.load(Profiles.all.get(1)); });
+        double twice = game.computeOnClient(mc -> Config.moveSpeed);
+        check("only the first save doesn't ask", once == 12 && twice == 15, once + ", " + twice);
+        on(() -> Profiles.delete(Profiles.all.get(1)));
+        on(second);
+        game.waitTicks(1);
         for (int i = 0; i < 19; i++) {
             clickMenu(364, 25);
             input.pressKey(ESC); // stop naming it
@@ -858,16 +975,16 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(1);
         clickMenu(403, 32); // Speed's settings
         double limited = typeSpeed("250"), exact = typeSpeed("7.25");
-        clickMenu(389, 101);
+        clickMenu(389, 125);
         double stepped = game.computeOnClient(mc -> Config.moveSpeed);
         clickMenu(50, 75);
-        clickMenu(364, 195);
+        clickMenu(340, 187);
         game.takeScreenshot("no-limits");
         clickMenu(50, 20);
         clickMenu(403, 32);
         double free = typeSpeed("250"), top = typeSpeed("99999");
         clickMenu(50, 75);
-        clickMenu(364, 195);
+        clickMenu(340, 187);
         double back = game.computeOnClient(mc -> Config.moveSpeed);
         check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
                 limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
@@ -893,27 +1010,26 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(3);
         clickMenu(50, 75);
         game.takeScreenshot("config-tab");
-        clickMenu(371, 45); // open: Zoom
+        clickMenu(371, 40); // open: Zoom
         on(() -> now += 5000);
         game.waitTicks(1);
-        for (int i = 0; i < 3; i++) clickMenu(409, 21);
-        clickMenu(271, 95); // close: Fade, which plays once
+        for (int i = 0; i < 3; i++) clickMenu(409, 19);
+        clickMenu(271, 85); // close: Fade, which plays once
         on(() -> now += 250);
         game.waitTicks(2);
         game.takeScreenshot("config-preview");
         on(() -> now += 5000);
         game.waitTicks(2);
-        for (int i = 0; i < 2; i++) clickMenu(319, 71);
+        for (int i = 0; i < 2; i++) clickMenu(319, 64);
         check("picking animations and times", game.computeOnClient(mc -> ScreenAccess.get(mc) instanceof MenuScreen
                 && Config.openAnimation.equals("zoom") && Config.openMs == 800
                 && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
                 game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
-        clickMenu(364, 121);
+        clickMenu(171, 130);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurriness() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 121);
-        clickMenu(271, 168);
-        for (int i = 0; i < 5; i++) clickMenu(409, 145);
+        clickMenu(371, 130);
+        for (int i = 0; i < 5; i++) clickMenu(409, 109);
         check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
                 game.computeOnClient(mc -> Config.blurMs));
         on(() -> now += 5000);
@@ -1084,12 +1200,20 @@ public class PlayTest implements FabricClientGameTest {
 
     /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
     private void clickMenu(double x, double y) {
+        clickMenu(x, y, LEFT);
+    }
+
+    private void rightClickMenu(double x, double y) {
+        clickMenu(x, y, InputConstants.MOUSE_BUTTON_RIGHT);
+    }
+
+    private void clickMenu(double x, double y, int button) {
         double[] at = game.computeOnClient(mc -> {
             double w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
             double scale = Math.min(Config.menuSize / 100.0, Math.min((w - 44) / 440, (h - 32) / 250));
             return new double[] {(w - 440 * scale) / 2 + x * scale, (h - 250 * scale) / 2 + y * scale};
         });
-        clickGui(at[0], at[1]);
+        clickGui(at[0], at[1], button);
         game.waitTicks(2);
     }
 
@@ -1557,6 +1681,253 @@ public class PlayTest implements FabricClientGameTest {
             check("TNT, falling and Strict", (tnt + falling + strict).equals("iron_sword totem_of_undying".repeat(3)),
                     tnt + " / " + falling + " / " + strict);
             run("effect clear @a", "clear @a");
+        });
+        section("friends", () -> {
+            arena();
+            game.runOnClient(mc -> {
+                String[] names = {"Alice", "bob"};
+                for (int i = 0; i < 2; i++) {
+                    var fake = new net.minecraft.client.player.RemotePlayer(mc.level,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), names[i]));
+                    fake.setId(1_000_000 + i);
+                    fake.snapTo(1.5 - 2 * i, 100, 5.5, 180, 0);
+                    mc.level.addEntity(fake);
+                }
+            });
+            look(0, 0);
+            String before = friendly();
+            on(() -> { Friends.toggle("ALICE"); Esp.active = Tracers.active = true; });
+            String one = friendly();
+            if (!dedicated) game.takeScreenshot("friends-esp");
+            on(() -> { Esp.marks.showFriends = false; Tracers.marks.friend.color = 0x5588FF; });
+            String hidden = friendly();
+            on(() -> { Friends.toggle("alice"); Esp.marks.showFriends = true; Tracers.marks.friend.color = Marks.FRIEND; });
+            String after = friendly();
+            on(() -> Esp.active = Tracers.active = false);
+            check("friends are left alone and have their own color", before.equals("Alice true ff5555 bob true ff5555 ")
+                    && one.equals("Alice false 55ff55 55ff55 bob true ff5555 ff5555 ")
+                    && hidden.equals("Alice false ffffffff 5588ff bob true ff5555 ff5555 ")
+                    && after.equals("Alice true ff5555 ff5555 bob true ff5555 ff5555 "), before + "| " + one + "| " + hidden + "| " + after);
+            game.runOnClient(mc -> {
+                for (int i = 0; i < 2; i++) mc.level.removeEntity(1_000_000 + i, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            });
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            clickMenu(50, 101);
+            game.takeScreenshot("friends-empty");
+            clickMenu(230, 49);
+            input.typeChars("Alice");
+            input.pressKey(InputConstants.KEY_RETURN);
+            input.typeChars("bob");
+            game.waitTicks(1);
+            game.takeScreenshot("friends-typing");
+            clickMenu(387, 49);
+            String both = game.computeOnClient(mc -> String.join(",", Friends.names));
+            clickMenu(190, 75);
+            String without = game.computeOnClient(mc -> String.join(",", Friends.names));
+            String me = game.computeOnClient(mc -> mc.player.getScoreboardName()); // the only one here with a face
+            on(() -> Friends.toggle(me));
+            game.waitTicks(1);
+            game.takeScreenshot("friends");
+            on(() -> Friends.toggle(me));
+            clickMenu(190, 75);
+            String kept = game.computeOnClient(mc -> { Friends.names.clear(); Config.load(); return String.join(",", Friends.names); });
+            check("adding and removing friends", both.equals("Alice,bob") && without.equals("bob") && kept.equals("Alice,bob"),
+                    both + " " + without + " " + kept);
+            on(() -> { Friends.toggle("Alice"); Friends.toggle("bob"); });
+            clickMenu(50, 20);
+            openSettings(18);
+            clickMenu(344, 125); // friends off
+            clickMenu(344, 149); // their color
+            clickMenu(406, 74); // rainbow
+            game.waitTicks(1);
+            game.takeScreenshot("friends-color");
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            game.takeScreenshot("settings-esp-friends");
+            String saved = game.computeOnClient(mc -> { Config.load(); return Esp.marks.showFriends + " " + Esp.marks.friend.save() + " " + Tracers.marks.friend.save(); });
+            check("friends have their own color setting", saved.equals("false 155FF55 55FF55"), saved);
+            clickMenu(344, 125);
+            on(() -> { Esp.marks.friend.rainbow = false; Config.save(); });
+            input.pressKey(ESC);
+            clickMenu(50, 47);
+            clickMenu(405, 175); // rainbow
+            game.waitTicks(1);
+            game.takeScreenshot("theme-rainbow");
+            boolean rainbow = game.computeOnClient(mc -> { Config.themeRainbow = false; Config.load(); return Config.themeRainbow; });
+            clickMenu(133, 175);
+            check("rainbow theme", rainbow && game.computeOnClient(mc -> !Config.themeRainbow && Config.themeHue == Theme.PINK_HUE), "");
+            clickMenu(50, 75);
+            game.waitTicks(1);
+            game.takeScreenshot("config-list");
+            clickMenu(50, 20);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
+        section("enabled list", () -> {
+            if (dedicated) return;
+            arena();
+            input.pressKey(InputConstants.KEY_N);
+            game.waitTicks(2);
+            check("N turns Aim Assist on", game.computeOnClient(mc -> AimAssist.active), "");
+            on(() -> { Speed.active = Esp.active = KillAura.active = NoFallDamage.active = true; Toast.clear(); });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled");
+            run("effect give @a speed 100 1", "effect give @a hunger 100");
+            on(() -> Config.legacyMenu = true);
+            game.waitTicks(10);
+            game.takeScreenshot("enabled-dark");
+            on(() -> { Config.legacyMenu = false; Config.listBackground = 100; Config.listColor = "rainbow"; Config.listFont = "code"; });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled-own-look");
+            on(() -> { Config.resetList(); Config.hideEffects = true; });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled-no-effects");
+            on(() -> { Config.hideEffects = false; Config.hideEnabled = true; });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled-off");
+            on(() -> { Config.hidePopups = true; Toast.clear(); });
+            input.pressKey(InputConstants.KEY_N);
+            game.waitTicks(2);
+            game.takeScreenshot("no-popup");
+            on(() -> { Config.hideEnabled = Config.hidePopups = false; Speed.active = Esp.active = KillAura.active = NoFallDamage.active = AimAssist.active = false; });
+            run("effect clear @a");
+        });
+        section("favorites", () -> {
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            clickMenu(50, 20);
+            input.scroll(60);
+            game.waitTicks(1);
+            rightClickMenu(300, 45); // Speed, second in the list
+            game.takeScreenshot("module-options");
+            clickMenu(320, 55);
+            check("favorites come first", game.computeOnClient(mc -> ModuleList.order().get(0) == MenuScreen.SPEED && ModuleList.order().get(1) == MenuScreen.FREECAM
+                    && ModuleList.order().size() == MenuScreen.MODULE_COUNT), "");
+            game.takeScreenshot("module-favorite");
+            boolean before = game.computeOnClient(mc -> Speed.active);
+            clickMenu(150, 45);
+            check("and clicking works where they are now", game.computeOnClient(mc -> Speed.active) != before, "");
+            clickMenu(150, 45);
+            rightClickMenu(150, 45);
+            clickMenu(170, 72); // rename
+            input.typeChars("Zoomies");
+            game.waitTicks(1);
+            game.takeScreenshot("module-renaming");
+            input.pressKey(InputConstants.KEY_RETURN);
+            game.waitTicks(1);
+            String saved = game.computeOnClient(mc -> { Config.load(); return MenuScreen.moduleName(MenuScreen.SPEED) + ModuleList.favorites; });
+            check("a new name", saved.equals("Zoomies[1]"), saved);
+            String kept = game.computeOnClient(mc -> {
+                Profiles.Profile without = Profiles.create(), with = Profiles.create();
+                boolean off = !without.parts.contains(Profiles.Part.NAMES);
+                Profiles.setPart(with, Profiles.Part.NAMES, true);
+                ModuleList.rename(MenuScreen.SPEED, "Other");
+                Profiles.load(without);
+                String names = off + " " + MenuScreen.moduleName(MenuScreen.SPEED);
+                Profiles.load(with);
+                names += " " + MenuScreen.moduleName(MenuScreen.SPEED);
+                Profiles.delete(without);
+                Profiles.delete(with);
+                return names;
+            });
+            check("profiles only keep names if you ask", kept.equals("true Other Zoomies"), kept);
+            rightClickMenu(150, 45);
+            game.takeScreenshot("module-options-renamed");
+            clickMenu(170, 89); // the usual name again
+            rightClickMenu(150, 45);
+            clickMenu(170, 55); // not a favorite
+            String usual = game.computeOnClient(mc -> MenuScreen.moduleName(MenuScreen.SPEED) + ModuleList.favorites);
+            check("and back", usual.equals("SPEED[]"), usual);
+
+            clickMenu(50, 47);
+            clickMenu(364, 121); // module display
+            game.takeScreenshot("display-page");
+            clickMenu(299, 49); // smaller
+            clickMenu(389, 70); // more transparent
+            clickMenu(389, 91);
+            clickMenu(344, 112); // font
+            clickMenu(344, 133); // bar
+            clickMenu(405, 179); // rainbow
+            game.takeScreenshot("display-page-changed");
+            String look = game.computeOnClient(mc -> { Config.load(); return Config.listSize + " " + Config.listTransparency + " " + Config.listBackground
+                    + " " + !Config.listFont.equals("menu") + " " + Config.listBar + " " + Config.listColor; });
+            check("the list's look", look.equals("60 10 10 true false rainbow"), look);
+            clickMenu(390, 25); // reset
+            input.pressKey(ESC);
+            clickMenu(50, 75);
+            for (int[] at : new int[][] {{190, 162}, {340, 162}, {190, 187}}) clickMenu(at[0], at[1]);
+            game.takeScreenshot("config-hidden");
+            check("hiding things", game.computeOnClient(mc -> Config.hideEnabled && Config.hidePopups && Config.hideEffects && Config.listSize == 65), "");
+            for (int[] at : new int[][] {{190, 162}, {340, 162}, {190, 187}}) clickMenu(at[0], at[1]);
+            clickMenu(50, 20);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
+        section("aim assist", () -> {
+            arena();
+            String still = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            // 45 degrees to the left. The cow is nearer to the crosshair, but isn't on the list.
+            run("summon husk 2.3 100 2.3" + still, "summon cow 1.5 100 3.5 {NoAI:1b,Silent:1b}");
+            look(0, -20);
+            game.waitTicks(5);
+            double[] off = aim();
+            on(() -> AimAssist.active = true);
+            game.waitTicks(1);
+            double[] start = aim();
+            double[] end = assisted();
+            check("Aim Assist turns to the target", off[0] > 40 && start[0] > end[0] + 5 && end[0] < 1.5,
+                    off[0] + " -> " + start[0] + " -> " + end[0] + " after " + end[1] + " ticks");
+            check("and ends up aiming at it", game.computeOnClient(mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                    && Hitboxes.id(hit.getEntity().getType()).equals("minecraft:husk")), "");
+            if (!dedicated) game.takeScreenshot("aim-assist");
+            input.pressKey(MENU);
+            game.waitTicks(3);
+            look(0, 0);
+            game.waitTicks(20);
+            double inMenu = me(p -> p.getYRot());
+            input.pressKey(MENU);
+            on(() -> { AimAssist.active = false; Config.aimAngle = 30; });
+            look(0, 0);
+            on(() -> AimAssist.active = true);
+            game.waitTicks(20);
+            double tooWide = me(p -> p.getYRot());
+            on(() -> { Config.aimAngle = 60; Config.aimRange = 1; });
+            game.waitTicks(20);
+            double tooFar = me(p -> p.getYRot());
+            on(() -> Config.aimRange = 6);
+            on(() -> AimAssist.active = false);
+            run("fill 1 100 1 1 102 1 stone");
+            game.waitTicks(10);
+            on(() -> AimAssist.active = true);
+            game.waitTicks(20);
+            double hidden = me(p -> p.getYRot());
+            on(() -> AimAssist.active = false);
+            check("leaves you alone otherwise", inMenu == 0 && tooWide == 0 && tooFar == 0 && hidden == 0,
+                    inMenu + " " + tooWide + " " + tooFar + " " + hidden);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(24);
+            game.takeScreenshot("settings-aim");
+            clickMenu(389, 101);
+            clickMenu(340, 173);
+            game.waitTicks(1);
+            game.takeScreenshot("aim-list");
+            input.pressKey(ESC);
+            String kept = game.computeOnClient(mc -> {
+                AimAssist.whitelist.clear();
+                Config.aimStrength = 1;
+                Config.load();
+                return Config.aimStrength + " " + Config.aimRange + " " + Config.aimAngle + " " + AimAssist.whitelist.equals(KillAura.whitelist);
+            });
+            check("its settings are kept", kept.equals("5.0 6.0 60 true"), kept);
+            on(() -> { Config.aimStrength = 4; Config.save(); });
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("kill aura", () -> {
             arena();
