@@ -2,14 +2,14 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 
 | Minecraft | Java | Jar |
 |---|---|---|
-| 1.21.11 | 21+ | `quality-of-craft-1.3.4-mc1.21.11.jar` |
-| 26.1 | 25+ | `quality-of-craft-1.3.4-mc26.1.jar` |
-| 26.1.1 | 25+ | `quality-of-craft-1.3.4-mc26.1.1.jar` |
-| 26.1.2 | 25+ | `quality-of-craft-1.3.4-mc26.1.2.jar` |
-| 26.2 | 25+ | `quality-of-craft-1.3.4-mc26.2.jar` |
-| 26.3 | 25+ | `quality-of-craft-1.3.4-mc26.3.jar` |
-| 26.4 | 25+ | `quality-of-craft-1.3.4-mc26.4.jar` |
-| 26.4.1 | 25+ | `quality-of-craft-1.3.4-mc26.4.1.jar` |
+| 1.21.11 | 21+ | `quality-of-craft-1.2.3-mc1.21.11.jar` |
+| 26.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.jar` |
+| 26.1.1 | 25+ | `quality-of-craft-1.2.3-mc26.1.1.jar` |
+| 26.1.2 | 25+ | `quality-of-craft-1.2.3-mc26.1.2.jar` |
+| 26.2 | 25+ | `quality-of-craft-1.2.3-mc26.2.jar` |
+| 26.3 | 25+ | `quality-of-craft-1.2.3-mc26.3.jar` |
+| 26.4 | 25+ | `quality-of-craft-1.2.3-mc26.4.jar` |
+| 26.4.1 | 25+ | `quality-of-craft-1.2.3-mc26.4.1.jar` |
 
 **New since 1.2.1**
 - ESP outlines the shape of a player or mob instead of drawing a box around it

@@ -8,6 +8,7 @@ enum Setting {
     FREECAM_SPEED("Speed", 1, 50, 1, true, "", "", () -> Config.speed, v -> Config.speed = (int) v),
     FREECAM_SPRINT("Sprint speed", 5, 100, 5, true, "", "", () -> Config.fastSpeed, v -> Config.fastSpeed = (int) v),
     SPEED("Speed", 1, 30, 0.5, false, "", "", () -> Config.moveSpeed, v -> Config.moveSpeed = v),
+    ADDED_SPEED("Added speed", 0, 30, 0.5, false, "+", "", () -> Config.addedSpeed, v -> Config.addedSpeed = v),
     FLY_SPEED("Fly speed", 1, 10, 1, true, "", "x", () -> Config.flySpeed, v -> Config.flySpeed = (int) v),
     CRIT_CHANCE("Crit chance", 0, 100, 5, true, "", "%", () -> Config.critChance, v -> Config.critChance = (int) v),
     MINE_SPEED("Mine speed", 1, 20, 1, true, "", "x", () -> Config.mineSpeed, v -> Config.mineSpeed = (int) v),

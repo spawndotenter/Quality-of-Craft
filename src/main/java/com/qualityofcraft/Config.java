@@ -14,6 +14,8 @@ public final class Config {
     public static int speed = 10;
     public static int fastSpeed = 30;
     public static double moveSpeed = 6.5; // Speed module, blocks per second
+    public static double addedSpeed = 2;
+    public static boolean speedAdded; // on top of your normal speed, instead of one flat speed
     public static int flySpeed = 1; // times creative flying speed
     public static int critChance = 100; // percent
     public static int mineSpeed = 5;     // times the normal mining speed
@@ -69,6 +71,8 @@ public final class Config {
             speed = Integer.parseInt(p.getProperty("freecam.speed", "10"));
             fastSpeed = Integer.parseInt(p.getProperty("freecam.fastSpeed", "30"));
             moveSpeed = Double.parseDouble(p.getProperty("speed.speed", "6.5"));
+            addedSpeed = Double.parseDouble(p.getProperty("speed.added", "2"));
+            speedAdded = p.getProperty("speed.mode", "flat").equals("added");
             flySpeed = Integer.parseInt(p.getProperty("fly.speed", "1"));
             critChance = Integer.parseInt(p.getProperty("critical.chance", "100"));
             mineSpeed = Integer.parseInt(p.getProperty("speedMine.speed", "5"));
@@ -142,6 +146,8 @@ public final class Config {
         p.setProperty("freecam.speed", Integer.toString(speed));
         p.setProperty("freecam.fastSpeed", Integer.toString(fastSpeed));
         p.setProperty("speed.speed", Double.toString(moveSpeed));
+        p.setProperty("speed.added", Double.toString(addedSpeed));
+        p.setProperty("speed.mode", speedAdded ? "added" : "flat");
         p.setProperty("fly.speed", Integer.toString(flySpeed));
         p.setProperty("critical.chance", Integer.toString(critChance));
         p.setProperty("speedMine.speed", Integer.toString(mineSpeed));

@@ -106,6 +106,23 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(15);
     }
 
+    /** Blocks per second while walking or sprinting in a straight line. */
+    private double pace(boolean sprint) {
+        arena();
+        run("tp @a 0.5 100 -11 0 0");
+        game.waitTicks(5);
+        if (sprint) input.holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+        input.holdKey(W);
+        game.waitTicks(15);
+        double z = me(p -> p.getZ());
+        game.waitTicks(20);
+        double moved = me(p -> p.getZ()) - z;
+        input.releaseKey(W);
+        if (sprint) input.releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+        game.waitTicks(5);
+        return moved;
+    }
+
     private float health() {
         return serverMe(LivingEntity::getHealth);
     }
@@ -430,6 +447,38 @@ public class PlayTest implements FabricClientGameTest {
             input.pressKey(MENU);
             game.waitTicks(3);
             check("~ closes it", game.computeOnClient(mc -> mc.currentScreen == null), "");
+        });
+        section("speed modes", () -> {
+            double walk = pace(false), sprint = pace(true);
+            on(() -> { Speed.active = true; Config.speedAdded = true; Config.addedSpeed = 2; });
+            double walkMore = pace(false), sprintMore = pace(true);
+            check("added speed goes on top", Math.abs(walkMore - walk - 2) < 0.15 && Math.abs(sprintMore - sprint - 2) < 0.15,
+                    walk + " -> " + walkMore + ", sprinting " + sprint + " -> " + sprintMore);
+            on(() -> Config.speedAdded = false);
+            double flat = pace(false), flatSprint = pace(true);
+            check("flat speed is always the same", Math.abs(flat - 6.5) < 0.1 && Math.abs(flatSprint - 6.5) < 0.1, flat + ", " + flatSprint);
+            on(() -> Speed.active = false);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(1);
+            game.takeScreenshot("settings-speed");
+            clickMenu(344, 101); // mode
+            clickMenu(389, 125); // plus
+            game.waitTicks(1);
+            game.takeScreenshot("settings-speed-added");
+            String kept = game.computeOnClient(mc -> {
+                Config.speedAdded = false;
+                Config.addedSpeed = 9;
+                Config.load();
+                return Config.speedAdded + " " + Config.addedSpeed + " " + Config.moveSpeed;
+            });
+            check("the mode and both speeds are kept", kept.equals("true 2.5 6.5"), kept);
+            clickMenu(344, 101);
+            check("and it goes back", game.computeOnClient(mc -> !Config.speedAdded && Setting.SPEED.get() == 6.5), "");
+            on(() -> { Config.addedSpeed = 2; Config.save(); });
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("fall damage", () -> {
             arena();

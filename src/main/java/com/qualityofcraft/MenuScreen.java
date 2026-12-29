@@ -1049,8 +1049,15 @@ public class MenuScreen extends Screen {
             description(ctx, "Fly the camera while you stay still.",
                     "WASD, Space and Shift move, Sprint is faster.", "Click a player to spectate them.");
         } else if (module == SPEED) {
-            description(ctx, "Move at one fixed speed, in blocks",
-                    "per second. Walking is about 4.3,", "sprinting about 5.6.");
+            if (Config.speedAdded) {
+                description(ctx, "Move this much faster than normal, in",
+                        "blocks per second. Sprinting, potions", "and jumping still count.");
+            } else {
+                description(ctx, "Move at one fixed speed, in blocks",
+                        "per second. Walking is about 4.3,", "sprinting about 5.6.");
+            }
+            textFit(ctx, "Mode", 126, 97, 1f, 150, ink());
+            button(ctx, Config.speedAdded ? "ADDED" : "FLAT", 290, 92, 108, mx, my);
         } else if (module == AUTO_STEP) {
             description(ctx, "Walk straight up one-block ledges",
                     "like stairs, without jumping.", "Pauses while you sneak.");
@@ -1192,7 +1199,7 @@ public class MenuScreen extends Screen {
     private static Setting[] numbers(int module) {
         switch (module) {
             case FREECAM: return new Setting[] {Setting.FREECAM_SPEED, Setting.FREECAM_SPRINT};
-            case SPEED: return new Setting[] {Setting.SPEED};
+            case SPEED: return new Setting[] {Config.speedAdded ? Setting.ADDED_SPEED : Setting.SPEED};
             case FLY: return new Setting[] {Setting.FLY_SPEED};
             case CRITICAL: return new Setting[] {Setting.CRIT_CHANCE};
             case SPEED_MINE: return new Setting[] {Setting.MINE_SPEED};
@@ -1270,6 +1277,9 @@ public class MenuScreen extends Screen {
         }
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
+        } else if (module == SPEED && inside(mx, my, 290, 92, 108, 18)) {
+            Config.speedAdded = !Config.speedAdded;
+            Config.save();
         } else if (module == AUTO_TOTEM && inside(mx, my, 290, 92, 108, 18)) {
             Config.totemStrict = !Config.totemStrict;
             Config.save();
@@ -1316,9 +1326,9 @@ public class MenuScreen extends Screen {
         }
     }
 
-    /** Auto Totem's mode comes before its numbers. */
+    /** The mode of Auto Totem and Speed comes before their numbers. */
     private int numbersY() {
-        return module == AUTO_TOTEM ? 116 : 92;
+        return module == AUTO_TOTEM || module == SPEED ? 116 : 92;
     }
 
     /** Some have extra rows, so their keybind sits lower. */

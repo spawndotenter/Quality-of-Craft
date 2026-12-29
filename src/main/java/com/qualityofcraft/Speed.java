@@ -8,7 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.network.ClientPlayerEntity;
 
-/** While on, you move horizontally at a fixed number of blocks per second. */
+/** While on, you move at a fixed number of blocks per second, or that much faster than you would. */
 public final class Speed {
     public static boolean active;
 
@@ -32,12 +32,13 @@ public final class Speed {
         int left = axis(o.leftKey, o.rightKey);
         if (forward == 0 && left == 0) return movement;
 
-        double step = Config.moveSpeed / 20.0; // blocks per tick
+        double step = (Config.speedAdded ? Config.addedSpeed : Config.moveSpeed) / 20; // blocks per tick
         if (forward != 0 && left != 0) step *= Math.sqrt(0.5);
         double angle = Math.toRadians(player.getYaw());
         double x = (-Math.sin(angle) * forward + Math.cos(angle) * left) * step;
         double z = (Math.cos(angle) * forward + Math.sin(angle) * left) * step;
-        return new Vec3d(x, movement.y, z); // jumping and falling stay normal
+        // Jumping and falling stay normal
+        return Config.speedAdded ? movement.add(x, 0, z) : new Vec3d(x, movement.y, z);
     }
 
     private static int axis(KeyBinding plus, KeyBinding minus) {
