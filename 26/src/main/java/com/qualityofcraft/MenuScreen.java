@@ -25,7 +25,7 @@ public class MenuScreen extends BaseScreen {
     private static final int W = 440, H = 250;
     private static final int CELL_W = 144, CELL_H = 28; // one module in the two-column grid
     private static final int LIST_Y = 10, BAR_Y = 12, BAR_H = H - 24;
-    private static final int HUE_X = 124, HUE_Y = 196, HUE_W = 294;
+    private static final int HUE_X = 124, HUE_Y = 196, HUE_W = 268, DROPPER_X = 400;
     private static final int WHITE = 0xFFFFFFFF;
     private static final String[] TABS = {"MODULES", "THEME", "CONFIG", "FRIENDS", "PROFILES"};
     // 7x7 pixel icons
@@ -39,6 +39,8 @@ public class MenuScreen extends BaseScreen {
 
     private static final String[] STAR = {
             "....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#."};
+    private static final String[] DROPPER = {
+            "......##.", ".....####", "...#.####", "....####.", "...#.##..", "..#.#.#..", ".#.#.....", "#.#......", "##......."};
     private static final String[] GEAR = {
         "...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."};
 
@@ -118,6 +120,8 @@ public class MenuScreen extends BaseScreen {
     private boolean listening; // waiting for a new keybind
     private KeyMapping rebinding; // the one it's for
     private String takenBy; // the module that already has the key picked for the menu
+    private ColorMixer mixer; // open on top of the page with the color it changes, or null
+
     // What right-clicking a module opens, and where
     private static final int OPTION_W = 84, OPTION_H = 17;
     private int optionsFor = -1, optionsX, optionsY, renaming = -1; // modules, or -1 for none
@@ -175,11 +179,11 @@ public class MenuScreen extends BaseScreen {
     }
 
     // The theme's colors, see Shade
-    private static int pink() { return Shade.ACCENT.get(); }
-    private static int ink() { return Shade.INK.get(); }
+    static int pink() { return Shade.ACCENT.get(); }
+    static int ink() { return Shade.INK.get(); }
     private static int pale() { return Shade.INK_SOFT.get(); }
     private static int muted() { return Shade.INK_MUTED.get(); }
-    private static int chosen() { return Shade.CHOSEN.get(); }
+    static int chosen() { return Shade.CHOSEN.get(); }
 
     private static int tabY(int i) {
         return i == PROFILES ? H - 36 : 10 + i * 27; // Profiles sits at the bottom
@@ -263,7 +267,9 @@ public class MenuScreen extends BaseScreen {
             box(ctx, W - 14, BAR_Y, 3, BAR_H, pink());
         }
 
-        if (tab == THEME) {
+        if (mixer != null) {
+            mixer.draw(ctx, mx, my);
+        } else if (tab == THEME) {
             if (styling) stylePage(ctx, mx, my);
             else themeTab(ctx, mx, my);
         } else if (tab == CONFIG) {
@@ -480,9 +486,17 @@ public class MenuScreen extends BaseScreen {
         for (int i = 0; i < HUE_W; i++) { // any color
             fill(ctx, HUE_X + i, 98, HUE_X + i + 1, 110, 0xFF000000 | Marks.hue(i * 360 / HUE_W));
         }
+        dropper(ctx, 95, false, mx, my);
         if (!canTrace) return;
         textFit(ctx, "Tracer leading to it", 126, 129, 1f, 178, ink());
         button(ctx, mark.tracer ? "ON" : "OFF", 310, 124, 108, mx, my);
+    }
+
+    /** Opens a page to mix any color. Ringed if the color in use was made there. */
+    private void dropper(GuiGraphicsExtractor ctx, int y, boolean used, int mx, int my) {
+        if (used) box(ctx, DROPPER_X - 2, y - 2, 22, 22, chosen());
+        button(ctx, "", DROPPER_X, y, 18, mx, my);
+        icon(ctx, DROPPER, DROPPER_X + 4, y + 5, ink());
     }
 
     private static int swatchX(int i) {
@@ -509,6 +523,12 @@ public class MenuScreen extends BaseScreen {
         }
         if (inside(mx, my, 124, 16, 18, 18)) {
             coloring = null;
+        } else if (inside(mx, my, DROPPER_X, 95, 18, 18)) {
+            boolean outline = module == ESP; // the game's own, which is always solid
+            mixer = new ColorMixer(this, coloringName, mark.rgb(), rgb -> {
+                mark.color = rgb;
+                mark.rainbow = false;
+            }, outline ? null : () -> mark.alpha, alpha -> mark.alpha = alpha);
         } else if (inside(mx, my, HUE_X, 96, HUE_W, 16)) {
             draggingColor = true;
             dragColor(mx);
@@ -552,6 +572,10 @@ public class MenuScreen extends BaseScreen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
+        if (mixer != null && mixer.isTyping()) {
+            mixer.type(input.codepointAsString());
+            return true;
+        }
         if (befriending) {
             if (input.isAllowedChatCharacter() && !input.codepointAsString().isBlank() && friendName.length() < Friends.NAME_LENGTH) friendName += input.codepointAsString();
             return true;
@@ -1101,7 +1125,7 @@ public class MenuScreen extends BaseScreen {
         for (int i = 0; i < Theme.PRESETS.length; i++) {
             int x = presetX(i), hue = Theme.PRESETS[i];
             boolean gray = hue < 0;
-            boolean selected = !Config.themeRainbow && (gray ? Config.themeGray : !Config.themeGray && Config.themeHue == hue);
+            boolean selected = !Config.themeRainbow && Config.themeCustom < 0 && (gray ? Config.themeGray : !Config.themeGray && Config.themeHue == hue);
             if (selected || inside(mx, my, x, 166, 18, 18)) box(ctx, x - 2, 164, 22, 22, chosen());
             box(ctx, x, 166, 18, 18, Theme.shift(0xFFFF8AE6, gray ? Theme.PINK_HUE : hue, gray));
         }
@@ -1112,10 +1136,12 @@ public class MenuScreen extends BaseScreen {
             fill(ctx, HUE_X + i, HUE_Y, HUE_X + i + 1, HUE_Y + 10,
                     Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
         }
-        if (!Config.themeGray && !Config.themeRainbow) {
+        if (!Config.themeGray && !Config.themeRainbow && Config.themeCustom < 0) {
             int x = HUE_X + Config.themeHue * HUE_W / 360;
             box(ctx, x - 2, HUE_Y - 2, 5, 14, chosen());
         }
+
+        dropper(ctx, HUE_Y - 4, !Config.themeRainbow && Config.themeCustom >= 0, mx, my);
 
         textFit(ctx, "Dark mode", 126, 221, 1f, 70, pale());
         button(ctx, Config.legacyMenu ? "ON" : "OFF", 200, 216, 60, mx, my);
@@ -1137,6 +1163,7 @@ public class MenuScreen extends BaseScreen {
         for (int i = 0; i < Theme.PRESETS.length; i++) {
             if (inside(mx, my, presetX(i), 166, 18, 18)) {
                 Config.themeRainbow = false;
+                Config.themeCustom = -1;
                 Config.themeGray = Theme.PRESETS[i] < 0;
                 if (!Config.themeGray) Config.themeHue = Theme.PRESETS[i];
                 Config.save();
@@ -1154,6 +1181,11 @@ public class MenuScreen extends BaseScreen {
         } else if (inside(mx, my, HUE_X, HUE_Y - 2, HUE_W, 14)) {
             draggingHue = true;
             pickHue(mx);
+        } else if (inside(mx, my, DROPPER_X, HUE_Y - 4, 18, 18)) {
+            mixer = new ColorMixer(this, "MENU COLOR", Theme.color(Theme.PINK), rgb -> {
+                Config.themeCustom = rgb;
+                Config.themeGray = Config.themeRainbow = false;
+            }, null, null);
         } else if (inside(mx, my, 200, 112, 18, 18)) {
             Config.menuSize = Config.clamp((shown - 1) / 10 * 10, 60, Config.MAX_SIZE);
             Config.save();
@@ -1166,6 +1198,7 @@ public class MenuScreen extends BaseScreen {
         } else if (inside(mx, my, 318, 216, 100, 18)) {
             Config.legacyMenu = false;
             Config.themeHue = Theme.PINK_HUE;
+            Config.themeCustom = -1;
             Config.themeGray = Config.themeRainbow = false;
             Config.font = Config.DEFAULT_FONT;
             Config.menuSize = Config.DEFAULT_SIZE;
@@ -1201,15 +1234,16 @@ public class MenuScreen extends BaseScreen {
         int last = presetX(Theme.PRESETS.length);
         if (Config.listColor.equals("rainbow") || inside(mx, my, last, 170, 18, 18)) box(ctx, last - 2, 168, 22, 22, chosen());
         rainbow(ctx, last, 170, 18);
-        for (int i = 0; i < HUE_W; i++) fill(ctx, HUE_X + i, 194, HUE_X + i + 1, 202, Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
+        for (int i = 0; i < HUE_W; i++) fill(ctx, HUE_X + i, 195, HUE_X + i + 1, 203, Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
+        dropper(ctx, 190, Config.listColor.startsWith("#"), mx, my);
 
         // On something like the sky and grass, so you can tell how see-through it is
-        fill(ctx, 124, 207, 418, 224, 0xFF8DB4F2);
-        fill(ctx, 124, 224, 418, 240, 0xFF6F9A48);
-        clip(ctx, 207, 240);
-        EnabledList.preview(ctx, 412, 211);
+        fill(ctx, 124, 212, 418, 226, 0xFF8DB4F2);
+        fill(ctx, 124, 226, 418, 240, 0xFF6F9A48);
+        clip(ctx, 212, 240);
+        EnabledList.preview(ctx, 412, 215);
         ctx.disableScissor();
-        text(ctx, "Preview", 131, 212, 1f, WHITE);
+        text(ctx, "Preview", 131, 215, 1f, WHITE);
     }
 
     private static String listColor(int preset) {
@@ -1229,12 +1263,17 @@ public class MenuScreen extends BaseScreen {
             Config.listBar = !Config.listBar;
         } else if (inside(mx, my, 290, 145, 108, 18)) {
             boolean same = Config.listColor.equals("menu");
-            Config.listColor = !same ? "menu" : Config.themeRainbow ? "rainbow" : listColor(Config.themeGray ? -1 : Config.themeHue);
+            Config.listColor = !same ? "menu" : Config.themeRainbow ? "rainbow" : Config.themeCustom >= 0 ? Config.hex(Config.themeCustom) : listColor(Config.themeGray ? -1 : Config.themeHue);
         } else if (inside(mx, my, presetX(Theme.PRESETS.length), 170, 18, 18)) {
             Config.listColor = "rainbow";
-        } else if (inside(mx, my, HUE_X, 192, HUE_W, 12)) {
+        } else if (inside(mx, my, HUE_X, 193, HUE_W, 12)) {
             draggingListHue = true;
             pickListHue(mx);
+        } else if (inside(mx, my, DROPPER_X, 190, 18, 18)) {
+            mixer = new ColorMixer(this, "MODULE DISPLAY COLOR", Theme.list(Theme.PINK), rgb -> Config.listColor = Config.hex(rgb),
+                    () -> 255 * (100 - Config.listTransparency) / 100,
+                    alpha -> Config.listTransparency = Math.min(90, 100 - Math.round(alpha * 100 / 255f)));
+            return;
         }
         for (int i = 0; i < Theme.PRESETS.length; i++) {
             if (inside(mx, my, presetX(i), 170, 18, 18)) Config.listColor = listColor(Theme.PRESETS[i]);
@@ -1248,11 +1287,16 @@ public class MenuScreen extends BaseScreen {
 
     private void pickHue(int mx) {
         Config.themeGray = Config.themeRainbow = false;
+        Config.themeCustom = -1;
         Config.themeHue = Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+        if (mixer != null) {
+            layout();
+            return mixer.drag((int) ((click.x() - left) / scale), (int) ((click.y() - top) / scale));
+        }
         if (draggingColor) {
             layout();
             dragColor((int) ((click.x() - left) / scale));
@@ -1293,6 +1337,7 @@ public class MenuScreen extends BaseScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
+        if (mixer != null && mixer.release()) return true;
         if (draggingColor) {
             draggingColor = false;
             Config.save();
@@ -1645,7 +1690,7 @@ public class MenuScreen extends BaseScreen {
         }
     }
 
-    private void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my) {
+    void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my) {
         box(ctx, x, y, w, 18, pink());
         box(ctx, x + 1, y + 1, w - 2, 16, (inside(mx, my, x, y, w, 18) ? Shade.BUTTON_HOVER : Shade.BUTTON).get());
         centered(ctx, label, x + w / 2, y + 5, w - 4, ink());
@@ -1783,7 +1828,9 @@ public class MenuScreen extends BaseScreen {
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {
-                if (settingsOpen && coloring != null) {
+                if (mixer != null) {
+                    mixer = null;
+                } else if (settingsOpen && coloring != null) {
                     coloring = null;
                 } else if (settingsOpen && picking) {
                     openPicker(false);
@@ -1809,6 +1856,7 @@ public class MenuScreen extends BaseScreen {
             for (int i = 0; i < TABS.length; i++) {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
+                    mixer = null;
                     styling = false;
                     people = null;
                     befriending = false;
@@ -1821,6 +1869,10 @@ public class MenuScreen extends BaseScreen {
                     takenBy = null;
                     return true;
                 }
+            }
+            if (mixer != null) {
+                if (!mixer.click(mx, my)) mixer = null;
+                return true;
             }
             if (tab == CONFIG) {
                 configClick(mx, my);
@@ -1874,6 +1926,16 @@ public class MenuScreen extends BaseScreen {
         animation.endPreview();
         if (listening) {
             bind(key);
+            return true;
+        }
+        if (mixer != null && mixer.isTyping()) {
+            if (key.key() == InputConstants.KEY_RETURN || key.key() == InputConstants.KEY_NUMPADENTER) mixer.finishTyping(); // either Enter key
+            if (key.key() == InputConstants.KEY_ESCAPE) mixer.cancelTyping(); // Esc
+            if (key.key() == InputConstants.KEY_BACKSPACE) mixer.backspace(); // Backspace
+            return true;
+        }
+        if (mixer != null && key.key() == InputConstants.KEY_ESCAPE) { // Esc goes back
+            mixer = null;
             return true;
         }
         if (befriending) {
@@ -1936,7 +1998,7 @@ public class MenuScreen extends BaseScreen {
         return parent instanceof PauseScreen; // stay paused if opened from the pause menu
     }
 
-    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
+    static boolean inside(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
@@ -1944,7 +2006,7 @@ public class MenuScreen extends BaseScreen {
         return alpha >= 1 ? color : (int) ((color >>> 24) * alpha) << 24 | color & 0xFFFFFF;
     }
 
-    private static void fill(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2, int color) {
+    static void fill(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2, int color) {
         ctx.fill(x1, y1, x2, y2, faded(color));
     }
 
@@ -1971,7 +2033,7 @@ public class MenuScreen extends BaseScreen {
         }
     }
 
-    private void text(GuiGraphicsExtractor ctx, String s, int x, int y, float size, int color) {
+    void text(GuiGraphicsExtractor ctx, String s, int x, int y, float size, int color) {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x, y);
         ctx.pose().scale(size, size);
@@ -1980,12 +2042,12 @@ public class MenuScreen extends BaseScreen {
     }
 
     /** Component that shrinks if the chosen font makes it wider than maxWidth. */
-    private void textFit(GuiGraphicsExtractor ctx, String s, int x, int y, float size, int maxWidth, int color) {
+    void textFit(GuiGraphicsExtractor ctx, String s, int x, int y, float size, int maxWidth, int color) {
         int w = font.width(Theme.text(s));
         text(ctx, s, x, y, w * size > maxWidth ? (float) maxWidth / w : size, color);
     }
 
-    private void centered(GuiGraphicsExtractor ctx, String s, int cx, int y, int maxWidth, int color) {
+    void centered(GuiGraphicsExtractor ctx, String s, int cx, int y, int maxWidth, int color) {
         int w = Math.min(maxWidth, font.width(Theme.text(s)));
         textFit(ctx, s, cx - w / 2, y, 1f, maxWidth, color);
     }

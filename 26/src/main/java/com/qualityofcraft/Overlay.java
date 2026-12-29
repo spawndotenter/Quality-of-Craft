@@ -43,8 +43,8 @@ public final class Overlay {
             Vec3 eye = camera.position();
             Matrix4f toScreen = sway(client).rotate(camera.rotation().conjugate(new Quaternionf()));
             for (BlockEsp.Found found : BlockEsp.shown) {
-                Gizmos.cuboid(found.pos(), style(found.mark().rgb())).setAlwaysOnTop();
-                if (found.mark().tracer) line(eye, toScreen, Vec3.atCenterOf(found.pos()), found.mark().rgb());
+                Gizmos.cuboid(found.pos(), style(found.mark().argb())).setAlwaysOnTop();
+                if (found.mark().tracer) line(eye, toScreen, Vec3.atCenterOf(found.pos()), found.mark().argb());
             }
             if (!Tracers.active) return;
             for (Entity entity : client.level.entitiesForRendering()) {
@@ -54,7 +54,7 @@ public final class Overlay {
                 Vec3 pos = entity.getPosition(camera.getCameraEntityPartialTicks(client.getDeltaTracker())); // smooth between ticks
                 AABB hitbox = entity.getBoundingBox().move(
                         pos.x - entity.getX(), pos.y - entity.getY(), pos.z - entity.getZ());
-                line(eye, toScreen, hitbox.getCenter(), mark.rgb());
+                line(eye, toScreen, hitbox.getCenter(), mark.argb());
             }
         } catch (LinkageError | RuntimeException e) { // no highlights is better than a crash
             cannotDraw = true;
@@ -63,7 +63,7 @@ public final class Overlay {
     }
 
     private static GizmoStyle style(int color) {
-        return GizmoStyle.strokeAndFill(0xFF000000 | color, WIDTH, 0x30000000 | color);
+        return GizmoStyle.strokeAndFill(color, WIDTH, (color >>> 24) * 0x30 / 255 << 24 | color & 0xFFFFFF);
     }
 
     /**
@@ -79,6 +79,6 @@ public final class Overlay {
             target = eye.add(new Vec3(toWorld.transformPosition(end)));
         }
         start = toWorld.transformPosition(start);
-        Gizmos.line(eye.add(new Vec3(start)), target, 0xFF000000 | color, WIDTH).setAlwaysOnTop();
+        Gizmos.line(eye.add(new Vec3(start)), target, color, WIDTH).setAlwaysOnTop();
     }
 }

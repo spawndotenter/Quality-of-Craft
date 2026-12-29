@@ -48,14 +48,19 @@ public final class Config {
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
+    public static int themeCustom = -1; // a color you mixed (RGB) to use instead of the hue, or -1
     public static boolean themeRainbow; // going through every color, instead of one
     // How the list of enabled modules looks
     public static int listSize, listTransparency, listBackground; // percent
-    public static String listColor, listFont; // "menu" for the same as the menu. Colors are a hue, "gray" or "rainbow"
+    public static String listColor, listFont; // "menu" for the same as the menu. Colors are a hue, "gray", "rainbow" or mixed like #00FFB8
     public static boolean listBar;
 
     static {
         resetList();
+    }
+
+    static String hex(int rgb) {
+        return String.format("#%06X", rgb);
     }
 
     static void resetList() {
@@ -129,7 +134,7 @@ public final class Config {
             listBackground = Integer.parseInt(p.getProperty("theme.list.background", "0"));
             listBar = Boolean.parseBoolean(p.getProperty("theme.list.bar", "true"));
             String color = p.getProperty("theme.list.color", "menu"), look = p.getProperty("theme.list.font", "menu");
-            listColor = color.matches("gray|rainbow|\\d{1,3}") ? color : "menu";
+            listColor = color.matches("gray|rainbow|\\d{1,3}|#[0-9A-F]{6}") ? color : "menu";
             listFont = java.util.Arrays.asList(Theme.FONTS).contains(look) ? look : "menu";
             ModuleList.read(p);
             Setting.limitAll();
@@ -165,6 +170,8 @@ public final class Config {
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
             legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
             themeRainbow = Boolean.parseBoolean(p.getProperty("theme.rainbow", "false"));
+            String custom = p.getProperty("theme.custom", "");
+            themeCustom = custom.matches("#[0-9A-F]{6}") ? Integer.parseInt(custom.substring(1), 16) : -1;
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
             menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, MAX_SIZE);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
@@ -251,6 +258,7 @@ public final class Config {
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
         p.setProperty("theme.legacy", Boolean.toString(legacyMenu));
+        p.setProperty("theme.custom", themeCustom < 0 ? "" : hex(themeCustom));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
         p.setProperty("theme.rainbow", Boolean.toString(themeRainbow));
         p.setProperty("theme.size", Integer.toString(menuSize));
