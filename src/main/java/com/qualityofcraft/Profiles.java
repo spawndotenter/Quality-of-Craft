@@ -23,7 +23,7 @@ final class Profiles {
 
     /** What a profile can keep. */
     enum Part {
-        MODULES("Modules"), THEME("Theme"), CONFIG("Config"), KEYBINDS("Keybinds");
+        MODULES("Modules"), THEME("Theme"), CONFIG("Config"), KEYBINDS("Keybinds"), NAMES("Module names");
 
         final String label;
 
@@ -33,7 +33,8 @@ final class Profiles {
 
         /** Which part a saved setting belongs to, or null if it never comes along. */
         static Part of(String key) {
-            if (key.startsWith("profile.") || key.startsWith("friends.")) return null; // friends stay your friends
+            if (key.startsWith("profile.") || key.startsWith("friends.") || key.equals("favorites")) return null;
+            if (key.startsWith("name.")) return NAMES;
             if (key.startsWith("key.")) return KEYBINDS;
             if (key.startsWith("theme.")) return THEME;
             return key.startsWith("menu.") || key.equals("noLimits") ? CONFIG : MODULES;
@@ -173,7 +174,7 @@ final class Profiles {
         return new KeyBinding[] {QualityOfCraft.openKey, QualityOfCraft.spectatePreviousKey, QualityOfCraft.spectateNextKey};
     }
 
-    private static String id(KeyBinding key) {
+    static String id(KeyBinding key) {
         return key.getId().replace("key.quality_of_craft.", "");
     }
 

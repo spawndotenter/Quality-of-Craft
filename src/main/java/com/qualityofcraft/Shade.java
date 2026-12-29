@@ -31,6 +31,11 @@ enum Shade {
 
     /** In the color picked in the Theme tab. */
     int get() {
-        return Theme.color(Config.legacyMenu ? legacy : bright);
+        return Theme.color(plain());
+    }
+
+    /** In the usual pink. */
+    int plain() {
+        return Config.legacyMenu ? legacy : bright;
     }
 }

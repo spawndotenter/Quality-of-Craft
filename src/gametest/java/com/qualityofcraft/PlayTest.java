@@ -191,10 +191,14 @@ public class PlayTest implements FabricClientGameTest {
     }
 
     private void clickGui(double x, double y) {
+        clickGui(x, y, LEFT);
+    }
+
+    private void clickGui(double x, double y, int button) {
         double scale = game.computeOnClient(mc -> (double) mc.getWindow().getScaleFactor());
         input.setCursorPos(x * scale, y * scale);
         game.waitTick();
-        input.pressMouse(LEFT);
+        input.pressMouse(button);
         game.waitTick();
     }
 
@@ -884,7 +888,7 @@ public class PlayTest implements FabricClientGameTest {
 
         on(first);
         clickMenu(200, 55); // open it
-        for (int y : new int[] {122, 145, 168}) clickMenu(364, y);
+        for (int y : new int[] {117, 137, 157}) clickMenu(364, y);
         on(second);
         clickMenu(271, 201); // load
         check("theme, config and keybinds too", setup().equals(a + blue), setup());
@@ -903,7 +907,7 @@ public class PlayTest implements FabricClientGameTest {
         on(first);
         clickMenu(271, 201);
         check("saving updates it", setup().equals(b + pink), setup());
-        clickMenu(364, 122); // theme off
+        clickMenu(364, 117); // theme off
         on(first);
         clickMenu(271, 201);
         check("parts you leave out stay as they are", setup().equals(b + " | 215 code | instant false | key.keyboard.g"), setup());
@@ -975,13 +979,13 @@ public class PlayTest implements FabricClientGameTest {
         clickMenu(389, 125);
         double stepped = game.computeOnClient(mc -> Config.moveSpeed);
         clickMenu(50, 75);
-        clickMenu(364, 197);
+        clickMenu(340, 187);
         game.takeScreenshot("no-limits");
         clickMenu(50, 20);
         clickMenu(403, 32);
         double free = typeSpeed("250"), top = typeSpeed("99999");
         clickMenu(50, 75);
-        clickMenu(364, 197);
+        clickMenu(340, 187);
         double back = game.computeOnClient(mc -> Config.moveSpeed);
         check("typing and limits", limited == 30 && exact == 7.25 && stepped == 7.75 && free == 250 && top == 1000 && back == 30,
                 limited + " " + exact + " " + stepped + " " + free + " " + top + " " + back);
@@ -1022,12 +1026,11 @@ public class PlayTest implements FabricClientGameTest {
                 && Config.openAnimation.equals("zoom") && Config.openMs == 800
                 && Config.closeAnimation.equals("fade") && Config.closeMs == 300),
                 game.computeOnClient(mc -> Config.openAnimation + Config.openMs + Config.closeAnimation + Config.closeMs));
-        clickMenu(364, 110);
+        clickMenu(171, 130);
         check("blur turns off", game.computeOnClient(mc -> !Config.blur && mc.options.getMenuBackgroundBlurrinessValue() == 0), "");
         game.takeScreenshot("config-no-blur");
-        clickMenu(364, 110);
-        clickMenu(271, 152);
-        for (int i = 0; i < 5; i++) clickMenu(409, 131);
+        clickMenu(371, 130);
+        for (int i = 0; i < 5; i++) clickMenu(409, 109);
         check("blur fade and time", game.computeOnClient(mc -> Config.blur && Config.blurFade && Config.blurMs == 1000),
                 game.computeOnClient(mc -> Config.blurMs));
         on(() -> now += 5000);
@@ -1198,12 +1201,20 @@ public class PlayTest implements FabricClientGameTest {
 
     /** Clicks a spot in the menu, given in the menu's own 440x250 coordinates. */
     private void clickMenu(double x, double y) {
+        clickMenu(x, y, LEFT);
+    }
+
+    private void rightClickMenu(double x, double y) {
+        clickMenu(x, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+    }
+
+    private void clickMenu(double x, double y, int button) {
         double[] at = game.computeOnClient(mc -> {
             double w = mc.getWindow().getScaledWidth(), h = mc.getWindow().getScaledHeight();
             double scale = Math.min(Config.menuSize / 100.0, Math.min((w - 44) / 440, (h - 32) / 250));
             return new double[] {(w - 440 * scale) / 2 + x * scale, (h - 250 * scale) / 2 + y * scale};
         });
-        clickGui(at[0], at[1]);
+        clickGui(at[0], at[1], button);
         game.waitTicks(2);
     }
 
@@ -1764,15 +1775,97 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> { Speed.active = Esp.active = KillAura.active = NoFallDamage.active = true; Toast.clear(); });
             game.waitTicks(2);
             game.takeScreenshot("enabled");
-            run("effect give @a speed 100", "effect give @a hunger 100");
+            run("effect give @a speed 100 1", "effect give @a hunger 100");
             on(() -> Config.legacyMenu = true);
             game.waitTicks(10);
             game.takeScreenshot("enabled-dark");
-            on(() -> { Config.legacyMenu = false; Config.showEnabled = false; });
+            on(() -> { Config.legacyMenu = false; Config.listBackground = 100; Config.listColor = "rainbow"; Config.listFont = "code"; });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled-own-look");
+            on(() -> { Config.resetList(); Config.hideEffects = true; });
+            game.waitTicks(2);
+            game.takeScreenshot("enabled-no-effects");
+            on(() -> { Config.hideEffects = false; Config.hideEnabled = true; });
             game.waitTicks(2);
             game.takeScreenshot("enabled-off");
-            on(() -> { Config.showEnabled = true; Speed.active = Esp.active = KillAura.active = NoFallDamage.active = AimAssist.active = false; });
+            on(() -> { Config.hidePopups = true; Toast.clear(); });
+            input.pressKey(GLFW.GLFW_KEY_N);
+            game.waitTicks(2);
+            game.takeScreenshot("no-popup");
+            on(() -> { Config.hideEnabled = Config.hidePopups = false; Speed.active = Esp.active = KillAura.active = NoFallDamage.active = AimAssist.active = false; });
             run("effect clear @a");
+        });
+        section("favorites", () -> {
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            clickMenu(50, 20);
+            input.scroll(60);
+            game.waitTicks(1);
+            rightClickMenu(300, 45); // Speed, second in the list
+            game.takeScreenshot("module-options");
+            clickMenu(320, 55);
+            check("favorites come first", game.computeOnClient(mc -> ModuleList.order().get(0) == MenuScreen.SPEED && ModuleList.order().get(1) == MenuScreen.FREECAM
+                    && ModuleList.order().size() == MenuScreen.MODULE_COUNT), "");
+            game.takeScreenshot("module-favorite");
+            boolean before = game.computeOnClient(mc -> Speed.active);
+            clickMenu(150, 45);
+            check("and clicking works where they are now", game.computeOnClient(mc -> Speed.active) != before, "");
+            clickMenu(150, 45);
+            rightClickMenu(150, 45);
+            clickMenu(170, 72); // rename
+            input.typeChars("Zoomies");
+            game.waitTicks(1);
+            game.takeScreenshot("module-renaming");
+            input.pressKey(GLFW.GLFW_KEY_ENTER);
+            game.waitTicks(1);
+            String saved = game.computeOnClient(mc -> { Config.load(); return MenuScreen.moduleName(MenuScreen.SPEED) + ModuleList.favorites; });
+            check("a new name", saved.equals("Zoomies[1]"), saved);
+            String kept = game.computeOnClient(mc -> {
+                Profiles.Profile without = Profiles.create(), with = Profiles.create();
+                boolean off = !without.parts.contains(Profiles.Part.NAMES);
+                Profiles.setPart(with, Profiles.Part.NAMES, true);
+                ModuleList.rename(MenuScreen.SPEED, "Other");
+                Profiles.load(without);
+                String names = off + " " + MenuScreen.moduleName(MenuScreen.SPEED);
+                Profiles.load(with);
+                names += " " + MenuScreen.moduleName(MenuScreen.SPEED);
+                Profiles.delete(without);
+                Profiles.delete(with);
+                return names;
+            });
+            check("profiles only keep names if you ask", kept.equals("true Other Zoomies"), kept);
+            rightClickMenu(150, 45);
+            game.takeScreenshot("module-options-renamed");
+            clickMenu(170, 89); // the usual name again
+            rightClickMenu(150, 45);
+            clickMenu(170, 55); // not a favorite
+            String usual = game.computeOnClient(mc -> MenuScreen.moduleName(MenuScreen.SPEED) + ModuleList.favorites);
+            check("and back", usual.equals("Speed[]"), usual);
+
+            clickMenu(50, 47);
+            clickMenu(364, 121); // module display
+            game.takeScreenshot("display-page");
+            clickMenu(299, 49); // smaller
+            clickMenu(389, 70); // more transparent
+            clickMenu(389, 91);
+            clickMenu(344, 112); // font
+            clickMenu(344, 133); // bar
+            clickMenu(405, 179); // rainbow
+            game.takeScreenshot("display-page-changed");
+            String look = game.computeOnClient(mc -> { Config.load(); return Config.listSize + " " + Config.listTransparency + " " + Config.listBackground
+                    + " " + !Config.listFont.equals("menu") + " " + Config.listBar + " " + Config.listColor; });
+            check("the list's look", look.equals("60 10 10 true false rainbow"), look);
+            clickMenu(390, 25); // reset
+            input.pressKey(ESC);
+            clickMenu(50, 75);
+            for (int[] at : new int[][] {{190, 162}, {340, 162}, {190, 187}}) clickMenu(at[0], at[1]);
+            game.takeScreenshot("config-hidden");
+            check("hiding things", game.computeOnClient(mc -> Config.hideEnabled && Config.hidePopups && Config.hideEffects && Config.listSize == 65), "");
+            for (int[] at : new int[][] {{190, 162}, {340, 162}, {190, 187}}) clickMenu(at[0], at[1]);
+            clickMenu(50, 20);
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("aim assist", () -> {
             arena();

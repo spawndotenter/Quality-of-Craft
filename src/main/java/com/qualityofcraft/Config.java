@@ -40,13 +40,31 @@ public final class Config {
     public static String openAnimation = "instant"; // one of MenuAnimation.NAMES
     public static String closeAnimation = "instant";
     public static int openMs = 500, closeMs = 500, blurMs = 500; // how long each one takes
-    public static boolean showEnabled = true; // the modules that are on, in the corner of the screen
+    public static boolean hideEnabled; // the modules that are on, in the corner of the screen
+    public static boolean hidePopups;  // about turning a module on or off with its key
+    public static boolean hideEffects; // your status effects, which are on the left while the modules are shown
     public static boolean blur = true;      // the background, while the menu is open
     public static boolean blurFade = false; // or all at once
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
     public static boolean themeRainbow; // going through every color, instead of one
+    // How the list of enabled modules looks
+    public static int listSize, listTransparency, listBackground; // percent
+    public static String listColor, listFont; // "menu" for the same as the menu. Colors are a hue, "gray" or "rainbow"
+    public static boolean listBar;
+
+    static {
+        resetList();
+    }
+
+    static void resetList() {
+        listSize = 65;
+        listTransparency = listBackground = 0;
+        listColor = listFont = "menu";
+        listBar = true;
+    }
+
     public static boolean legacyMenu; // the dark look of 1.0.0
     public static final String DEFAULT_FONT = "rounded";
     public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
@@ -106,6 +124,14 @@ public final class Config {
                 marks.showFriends = Boolean.parseBoolean(p.getProperty(name + ".friends", "true"));
                 marks.friend = Marks.Mark.parse(p.getProperty(name + ".friendColor", String.format("%06X", Marks.FRIEND)));
             }
+            listSize = Integer.parseInt(p.getProperty("theme.list.size", "65"));
+            listTransparency = Integer.parseInt(p.getProperty("theme.list.transparency", "0"));
+            listBackground = Integer.parseInt(p.getProperty("theme.list.background", "0"));
+            listBar = Boolean.parseBoolean(p.getProperty("theme.list.bar", "true"));
+            String color = p.getProperty("theme.list.color", "menu"), look = p.getProperty("theme.list.font", "menu");
+            listColor = color.matches("gray|rainbow|\\d{1,3}") ? color : "menu";
+            listFont = java.util.Arrays.asList(Theme.FONTS).contains(look) ? look : "menu";
+            ModuleList.read(p);
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
                 if (p.containsKey(key)) marks(key).load(p.getProperty(key));
@@ -129,7 +155,10 @@ public final class Config {
             openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));
             closeMs = clampTime(Integer.parseInt(p.getProperty("menu.closeMs", "500")));
             blurMs = clampTime(Integer.parseInt(p.getProperty("menu.blurMs", "500")));
-            showEnabled = Boolean.parseBoolean(p.getProperty("menu.showEnabled", "true"));
+            hideEnabled = Boolean.parseBoolean(p.getProperty("menu.hideEnabled",
+                    p.getProperty("menu.showEnabled", "true").equals("false") ? "true" : "false")); // its name in 1.3.2
+            hidePopups = Boolean.parseBoolean(p.getProperty("menu.hidePopups", "false"));
+            hideEffects = Boolean.parseBoolean(p.getProperty("menu.hideEffects", "false"));
             blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
             blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
@@ -191,6 +220,13 @@ public final class Config {
         p.setProperty("aimAssist.range", Double.toString(aimRange));
         p.setProperty("aimAssist.angle", Integer.toString(aimAngle));
         p.setProperty("aimAssist.whitelist", String.join(",", AimAssist.whitelist));
+        p.setProperty("theme.list.size", Integer.toString(listSize));
+        p.setProperty("theme.list.transparency", Integer.toString(listTransparency));
+        p.setProperty("theme.list.background", Integer.toString(listBackground));
+        p.setProperty("theme.list.bar", Boolean.toString(listBar));
+        p.setProperty("theme.list.color", listColor);
+        p.setProperty("theme.list.font", listFont);
+        ModuleList.write(p);
         p.setProperty("friends.names", String.join(",", Friends.names));
         p.setProperty("esp.friends", Boolean.toString(Esp.marks.showFriends));
         p.setProperty("esp.friendColor", Esp.marks.friend.save());
@@ -209,7 +245,9 @@ public final class Config {
         p.setProperty("menu.closeMs", Integer.toString(closeMs));
         p.setProperty("menu.blurMs", Integer.toString(blurMs));
         p.setProperty("menu.blur", Boolean.toString(blur));
-        p.setProperty("menu.showEnabled", Boolean.toString(showEnabled));
+        p.setProperty("menu.hideEnabled", Boolean.toString(hideEnabled));
+        p.setProperty("menu.hidePopups", Boolean.toString(hidePopups));
+        p.setProperty("menu.hideEffects", Boolean.toString(hideEffects));
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
         p.setProperty("theme.legacy", Boolean.toString(legacyMenu));

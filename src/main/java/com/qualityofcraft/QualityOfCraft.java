@@ -122,6 +122,10 @@ public class QualityOfCraft implements ClientModInitializer {
                 (ctx, tickCounter) -> EnabledList.render(ctx));
         HudElementRegistry.addLast(Identifier.of("quality_of_craft", "toast"),
                 (ctx, tickCounter) -> Toast.render(ctx));
+        // The enabled modules are where the game shows your status effects, so those go to the left
+        HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, effects -> (ctx, tickCounter) -> {
+            if (!EnabledList.isShown() && !Config.hideEffects) effects.render(ctx, tickCounter);
+        });
         // The list of players moves down for it. Moving all of its layer works no matter which mod draws the list.
         HudElementRegistry.replaceElement(VanillaHudElements.PLAYER_LIST, list -> (ctx, tickCounter) -> {
             ctx.getMatrices().pushMatrix();
@@ -194,7 +198,7 @@ public class QualityOfCraft implements ClientModInitializer {
             boolean before = active.getAsBoolean();
             toggle.run();
             if (active.getAsBoolean() == before && Toast.isSaying()) continue; // it said why not
-            Toast.show(key.getBoundKeyLocalizedText(), name, active.getAsBoolean());
+            if (!Config.hidePopups) Toast.show(key.getBoundKeyLocalizedText(), MenuScreen.nameOf(key, name), active.getAsBoolean());
         }
     }
 }

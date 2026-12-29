@@ -37,6 +37,7 @@ public class MenuScreen extends Screen {
         {".....##", "....##.", "...###.", "..###..", ".###...", "###....", "##....."},
     };
 
+    private static final String[] STAR = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
     private static final String[] GEAR = {
         "...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."};
 
@@ -46,7 +47,7 @@ public class MenuScreen extends Screen {
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
         "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE", "AIM ASSIST"};
-    private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
+    static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
@@ -56,7 +57,16 @@ public class MenuScreen extends Screen {
     static final int MODULE_COUNT = MODULES.length;
 
     static String moduleName(int i) {
-        return MODULES[i];
+        String custom = ModuleList.custom(i);
+        return custom != null ? custom : MODULES[i];
+    }
+
+    /** What the message about using a module's key calls it. */
+    static String nameOf(KeyBinding key, String usual) {
+        for (int i = 0; i < MODULE_COUNT; i++) {
+            if (moduleKey(i) == key && ModuleList.custom(i) != null) return ModuleList.custom(i);
+        }
+        return usual;
     }
 
     // Read from fabric.mod.json, so it always matches the jar
@@ -106,6 +116,12 @@ public class MenuScreen extends Screen {
     private boolean listening; // waiting for a new keybind
     private KeyBinding rebinding; // the one it's for
     private String takenBy; // the module that already has the key picked for the menu
+    // What right-clicking a module opens, and where
+    private static final int OPTION_W = 84, OPTION_H = 17;
+    private int optionsFor = -1, optionsX, optionsY, renaming = -1; // modules, or -1 for none
+    private boolean styling; // the Theme tab's page about the list of enabled modules
+    private boolean draggingListHue;
+
     // The Friends tab
     private static final int FRIEND_Y = 64, FRIEND_ROW = 26;
     private List<String> people; // everyone it lists: once there, they stay until you leave the tab, so you can undo a click
@@ -241,7 +257,8 @@ public class MenuScreen extends Screen {
         }
 
         if (tab == THEME) {
-            themeTab(ctx, mx, my);
+            if (styling) stylePage(ctx, mx, my);
+            else themeTab(ctx, mx, my);
         } else if (tab == CONFIG) {
             configTab(ctx, mx, my);
         } else if (tab == FRIENDS) {
@@ -258,15 +275,18 @@ public class MenuScreen extends Screen {
         } else {
             clip(ctx, LIST_Y, listBottom());
             int hoverY = inList(my) ? my : -1000;
-            for (int i = 0; i < MODULES.length; i++) {
+            if (optionsFor >= 0 && inside(mx, my, optionsX, optionsY, OPTION_W, optionsHeight())) hoverY = -1000;
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; i < order.size(); i++) {
                 if (cellY(i) + CELL_H > LIST_Y && cellY(i) < listBottom()) {
-                    moduleRow(ctx, i, MODULES[i], isOn(i), mx, hoverY);
+                    moduleRow(ctx, i, order.get(i), mx, hoverY);
                 }
             }
             ctx.disableScissor();
             if (MinecraftClient.getInstance().player == null) {
                 centered(ctx, "These start when you join a world", 271, H - 24, 290, muted());
             }
+            if (optionsFor >= 0) options(ctx, mx, my);
         }
         ctx.getMatrices().popMatrix();
 
@@ -533,6 +553,10 @@ public class MenuScreen extends Screen {
             if (input.isValidChar() && typed.length() < Profiles.NAME_LENGTH) typed += input.asString();
             return true;
         }
+        if (renaming >= 0) {
+            if (input.isValidChar() && typed.length() < ModuleList.NAME_LENGTH) typed += input.asString();
+            return true;
+        }
         if (typing != null) {
             String c = input.asString();
             if (typed.length() < 7 && (c.length() == 1 && Character.isDigit(c.charAt(0))
@@ -598,19 +622,70 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (tab == 0 && !settingsOpen) {
+            optionsFor = -1;
             scrollTo(scroll - vertical * 18);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
+    private String[] optionNames() {
+        String favorite = ModuleList.favorites.contains(optionsFor) ? "Unfavorite" : "Favorite";
+        return ModuleList.custom(optionsFor) == null ? new String[] {favorite, "Rename"}
+                : new String[] {favorite, "Rename", "Reset name"};
+    }
+
+    private int optionsHeight() {
+        return optionNames().length * OPTION_H + 4;
+    }
+
+    private void openOptions(int module, int mx, int my) {
+        optionsFor = module;
+        optionsX = Math.min(mx, W - 12 - OPTION_W);
+        optionsY = Math.min(my, H - 10 - optionsHeight());
+    }
+
+    private void options(DrawContext ctx, int mx, int my) {
+        String[] names = optionNames();
+        box(ctx, optionsX - 1, optionsY - 1, OPTION_W + 2, optionsHeight() + 2, chosen());
+        box(ctx, optionsX, optionsY, OPTION_W, optionsHeight(), Shade.BUTTON.get());
+        for (int i = 0; i < names.length; i++) {
+            int y = optionsY + 2 + i * OPTION_H;
+            if (inside(mx, my, optionsX, y, OPTION_W, OPTION_H)) box(ctx, optionsX + 2, y, OPTION_W - 4, OPTION_H, Shade.BUTTON_HOVER.get());
+            textFit(ctx, names[i], optionsX + 8, y + 5, 1f, OPTION_W - 14, ink());
+        }
+    }
+
+    private void optionsClick(int mx, int my) {
+        int module = optionsFor, picked = (my - optionsY - 2) / OPTION_H;
+        if (picked == 0) {
+            ModuleList.favorite(module);
+        } else if (picked == 1) {
+            renaming = module;
+            typed = "";
+        } else {
+            ModuleList.rename(module, "");
+            Config.save();
+        }
+        optionsFor = -1;
+    }
+
     /** The bar is white when off and pink when on. */
-    private void moduleRow(DrawContext ctx, int i, String name, boolean on, int mx, int my) {
+    private void moduleRow(DrawContext ctx, int i, int module, int mx, int my) {
+        boolean on = isOn(module), favorite = ModuleList.favorites.contains(module);
         int x = cellX(i), y = cellY(i);
         box(ctx, x, y, CELL_W, CELL_H,
                 (inside(mx, my, x, y, CELL_W, CELL_H) ? Shade.ROW_HOVER : Shade.ROW).get());
         box(ctx, x + 5, y + 4, 4, 20, (on ? Shade.ON : Shade.OFF).get());
-        textFit(ctx, name, x + 15, y + 9, 1.5f, CELL_W - 43, ink());
+        int room = CELL_W - (favorite ? 55 : 43);
+        if (renaming == module) {
+            box(ctx, x + 12, y + 4, room + 6, 20, chosen());
+            box(ctx, x + 13, y + 5, room + 4, 18, Shade.FIELD.get());
+            textFit(ctx, typed.isEmpty() ? "Type a name" : typed + "_", x + 16, y + 10, 1f, room - 2, typed.isEmpty() ? muted() : ink());
+        } else {
+            textFit(ctx, moduleName(module), x + 15, y + 9, 1.5f, room, ink());
+        }
+        if (favorite) icon(ctx, STAR, x + CELL_W - 35, y + 11, Shade.ON.get());
         int gx = x + CELL_W - 23, gy = y + 6;
         box(ctx, gx, gy, 17, 17, inside(mx, my, gx, gy, 17, 17) ? pink() : Shade.GROOVE.get());
         icon(ctx, GEAR, gx + 4, gy + 4, ink());
@@ -633,22 +708,36 @@ public class MenuScreen extends Screen {
         if (!Config.closeAnimation.equals("instant")) time(ctx, Config.closeMs, 55, mx, my);
         animations(ctx, Config.closeAnimation, 75, mx, my);
 
-        text(ctx, "Blur the background", 126, 106, 1f, pale());
-        button(ctx, Config.blur ? "ON" : "OFF", 310, 101, 108, mx, my);
-        textFit(ctx, "Show enabled modules", 126, 171, 1f, 178, pale());
-        button(ctx, Config.showEnabled ? "ON" : "OFF", 310, 166, 108, mx, my);
-        textFit(ctx, "No limits on module settings", 126, 193, 1f, 178, pale());
-        button(ctx, Config.noLimits ? "ON" : "OFF", 310, 188, 108, mx, my);
-        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 215, 1f, 178, pale());
-        button(ctx, "", 310, 210, 108, mx, my);
-        if (listening) textFit(ctx, "...", 316, 215, 1f, 96, ink());
-        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 215, 1f, 96, ink());
-        else keyName(ctx, QualityOfCraft.openKey, 316, 215);
-        if (!Config.blur) return;
-        text(ctx, "Blur animation", 126, 127, 1f, pale());
-        if (Config.blurFade) time(ctx, Config.blurMs, 122, mx, my);
-        option(ctx, "Instant", optionX(0), 142, !Config.blurFade, mx, my);
-        option(ctx, "Fade in", optionX(1), 142, Config.blurFade, mx, my);
+        text(ctx, "Background blur", 126, 105, 1f, pale());
+        if (Config.blur && Config.blurFade) time(ctx, Config.blurMs, 100, mx, my);
+        option(ctx, "Off", optionX(0), 120, !Config.blur, mx, my);
+        option(ctx, "Instant", optionX(1), 120, Config.blur && !Config.blurFade, mx, my);
+        option(ctx, "Fade in", optionX(2), 120, Config.blur && Config.blurFade, mx, my);
+
+        check(ctx, "Hide enabled modules", 0, Config.hideEnabled, mx, my);
+        check(ctx, "Hide on/off popups", 1, Config.hidePopups, mx, my);
+        check(ctx, "Hide status effects", 2, Config.hideEffects, mx, my);
+        check(ctx, "No setting limits", 3, Config.noLimits, mx, my);
+        textFit(ctx, listening ? "Press a key, or Esc to keep it" : "Key that opens this menu", 126, 213, 1f, 178, pale());
+        button(ctx, "", 310, 208, 108, mx, my);
+        if (listening) textFit(ctx, "...", 316, 213, 1f, 96, ink());
+        else if (takenBy != null) textFit(ctx, "Used by " + takenBy, 316, 213, 1f, 96, ink());
+        else keyName(ctx, QualityOfCraft.openKey, 316, 213);
+    }
+
+    private static final int CHECK_H = 20;
+
+    private static int checkY(int i) {
+        return 152 + i / 2 * 25;
+    }
+
+    /** Something to tick, two in a row. */
+    private void check(DrawContext ctx, String label, int i, boolean on, int mx, int my) {
+        int x = cellX(i), y = checkY(i);
+        box(ctx, x, y, CELL_W, CHECK_H, (inside(mx, my, x, y, CELL_W, CHECK_H) ? Shade.ROW_HOVER : Shade.ROW).get());
+        box(ctx, x + 5, y + 5, 10, 10, on ? chosen() : muted());
+        box(ctx, x + 6, y + 6, 8, 8, (on ? Shade.ON : Shade.FIELD).get());
+        textFit(ctx, label, x + 21, y + 6, 1f, CELL_W - 26, ink());
     }
 
     private static int optionX(int i) {
@@ -701,23 +790,24 @@ public class MenuScreen extends Screen {
         if (!Config.closeAnimation.equals("instant")) {
             Config.closeMs = Config.clampTime(Config.closeMs + timeStep(mx, my, 55));
         }
-        if (inside(mx, my, 310, 210, 108, 18)) {
+        if (Config.blur && Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 100));
+        for (int i = 0; i < 3; i++) {
+            if (!inside(mx, my, optionX(i), 120, 94, 20)) continue;
+            Config.blur = i > 0;
+            Config.blurFade = i == 2;
+            if (Config.blurFade) animation.openBlur();
+        }
+        if (inside(mx, my, 310, 208, 108, 18)) {
             listen(QualityOfCraft.openKey);
-        } else if (inside(mx, my, 310, 166, 108, 18)) {
-            Config.showEnabled = !Config.showEnabled;
-        } else if (inside(mx, my, 310, 188, 108, 18)) {
+        } else if (inside(mx, my, cellX(0), checkY(0), CELL_W, CHECK_H)) {
+            Config.hideEnabled = !Config.hideEnabled;
+        } else if (inside(mx, my, cellX(1), checkY(1), CELL_W, CHECK_H)) {
+            Config.hidePopups = !Config.hidePopups;
+        } else if (inside(mx, my, cellX(2), checkY(2), CELL_W, CHECK_H)) {
+            Config.hideEffects = !Config.hideEffects;
+        } else if (inside(mx, my, cellX(3), checkY(3), CELL_W, CHECK_H)) {
             Config.noLimits = !Config.noLimits;
             Setting.limitAll(); // turning it off brings everything back in range
-        } else if (inside(mx, my, 310, 101, 108, 18)) {
-            Config.blur = !Config.blur;
-        } else if (Config.blur) {
-            if (Config.blurFade) Config.blurMs = Config.clampTime(Config.blurMs + timeStep(mx, my, 122));
-            if (inside(mx, my, optionX(0), 142, 94, 20)) {
-                Config.blurFade = false;
-            } else if (inside(mx, my, optionX(1), 142, 94, 20)) {
-                Config.blurFade = true;
-                animation.openBlur();
-            }
         }
         Config.save();
     }
@@ -890,7 +980,7 @@ public class MenuScreen extends Screen {
     }
 
     private static int partY(Profiles.Part part) {
-        return 90 + part.ordinal() * 23;
+        return 88 + part.ordinal() * 20;
     }
 
     /** Asks to be sure, or says for a moment that a button worked. */
@@ -995,6 +1085,7 @@ public class MenuScreen extends Screen {
         button(ctx, "-", 200, 112, 18, mx, my);
         centered(ctx, shownSize() + "%", 243, 117, 44, ink());
         button(ctx, "+", 268, 112, 18, mx, my);
+        button(ctx, "Module display", 310, 112, 108, mx, my);
         if (Config.menuSize >= fitPercent() && fitPercent() < Config.MAX_SIZE) {
             textFit(ctx, "Largest that fits your screen", 126, 136, 1f, 290, muted());
         }
@@ -1045,6 +1136,10 @@ public class MenuScreen extends Screen {
                 return;
             }
         }
+        if (inside(mx, my, 310, 112, 108, 18)) {
+            styling = true;
+            return;
+        }
         int shown = shownSize();
         if (inside(mx, my, presetX(Theme.PRESETS.length), 166, 18, 18)) {
             Config.themeRainbow = true;
@@ -1067,8 +1162,81 @@ public class MenuScreen extends Screen {
             Config.themeGray = Config.themeRainbow = false;
             Config.font = Config.DEFAULT_FONT;
             Config.menuSize = Config.DEFAULT_SIZE;
+            Config.resetList();
             Config.save();
         }
+    }
+
+    private static final Setting[] LIST_NUMBERS = {Setting.LIST_SIZE, Setting.LIST_TRANSPARENCY, Setting.LIST_BACKGROUND};
+
+    /** How the list of enabled modules looks on your screen. */
+    private void stylePage(DrawContext ctx, int mx, int my) {
+        button(ctx, "<", 124, 16, 18, mx, my);
+        textFit(ctx, "MODULE DISPLAY", 150, 20, 1.25f, 190, ink());
+        button(ctx, "Reset", 362, 16, 56, mx, my);
+        for (int i = 0; i < LIST_NUMBERS.length; i++) stepper(ctx, LIST_NUMBERS[i], 40 + i * 21, mx, my);
+
+        textFit(ctx, "Font", 126, 108, 1f, 150, ink());
+        button(ctx, "", 290, 103, 108, mx, my);
+        int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont);
+        Text font = Theme.apply(Text.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
+        ctx.drawText(textRenderer, font, 344 - textRenderer.getWidth(font) / 2, 108, faded(ink()), Config.legacyMenu);
+        textFit(ctx, "Pink bar", 126, 129, 1f, 150, ink());
+        button(ctx, Config.listBar ? "ON" : "OFF", 290, 124, 108, mx, my);
+
+        textFit(ctx, "Color", 126, 150, 1f, 150, ink());
+        button(ctx, Config.listColor.equals("menu") ? "Same as menu" : "Its own", 290, 145, 108, mx, my);
+        for (int i = 0; i < Theme.PRESETS.length; i++) {
+            int x = presetX(i), hue = Theme.PRESETS[i];
+            if (Config.listColor.equals(listColor(hue)) || inside(mx, my, x, 170, 18, 18)) box(ctx, x - 2, 168, 22, 22, chosen());
+            box(ctx, x, 170, 18, 18, Theme.shift(0xFFFF8AE6, hue < 0 ? Theme.PINK_HUE : hue, hue < 0));
+        }
+        int last = presetX(Theme.PRESETS.length);
+        if (Config.listColor.equals("rainbow") || inside(mx, my, last, 170, 18, 18)) box(ctx, last - 2, 168, 22, 22, chosen());
+        rainbow(ctx, last, 170, 18);
+        for (int i = 0; i < HUE_W; i++) fill(ctx, HUE_X + i, 194, HUE_X + i + 1, 202, Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
+
+        // On something like the sky and grass, so you can tell how see-through it is
+        fill(ctx, 124, 207, 418, 224, 0xFF8DB4F2);
+        fill(ctx, 124, 224, 418, 240, 0xFF6F9A48);
+        clip(ctx, 207, 240);
+        EnabledList.preview(ctx, 412, 211);
+        ctx.disableScissor();
+        text(ctx, "Preview", 131, 212, 1f, WHITE);
+    }
+
+    private static String listColor(int preset) {
+        return preset < 0 ? "gray" : Integer.toString(preset);
+    }
+
+    private void styleClick(int mx, int my) {
+        if (steppersClick(LIST_NUMBERS, 40, 21, mx, my)) return;
+        if (inside(mx, my, 124, 16, 18, 18)) {
+            styling = false;
+        } else if (inside(mx, my, 362, 16, 56, 18)) {
+            Config.resetList();
+        } else if (inside(mx, my, 290, 103, 108, 18)) { // the next one, and after the last the menu's again
+            int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont) + 1;
+            Config.listFont = f == Theme.FONTS.length ? "menu" : Theme.FONTS[f];
+        } else if (inside(mx, my, 290, 124, 108, 18)) {
+            Config.listBar = !Config.listBar;
+        } else if (inside(mx, my, 290, 145, 108, 18)) {
+            boolean same = Config.listColor.equals("menu");
+            Config.listColor = !same ? "menu" : Config.themeRainbow ? "rainbow" : listColor(Config.themeGray ? -1 : Config.themeHue);
+        } else if (inside(mx, my, presetX(Theme.PRESETS.length), 170, 18, 18)) {
+            Config.listColor = "rainbow";
+        } else if (inside(mx, my, HUE_X, 192, HUE_W, 12)) {
+            draggingListHue = true;
+            pickListHue(mx);
+        }
+        for (int i = 0; i < Theme.PRESETS.length; i++) {
+            if (inside(mx, my, presetX(i), 170, 18, 18)) Config.listColor = listColor(Theme.PRESETS[i]);
+        }
+        Config.save();
+    }
+
+    private void pickListHue(int mx) {
+        Config.listColor = Integer.toString(Config.clamp((mx - HUE_X) * 360 / HUE_W, 0, 359));
     }
 
     private void pickHue(int mx) {
@@ -1103,6 +1271,11 @@ public class MenuScreen extends Screen {
             dragScroll((click.y() - top) / scale);
             return true;
         }
+        if (draggingListHue) {
+            layout();
+            pickListHue((int) ((click.x() - left) / scale));
+            return true;
+        }
         if (draggingHue) {
             layout();
             pickHue((int) ((click.x() - left) / scale));
@@ -1132,6 +1305,11 @@ public class MenuScreen extends Screen {
         }
         if (draggingScroll) {
             draggingScroll = false;
+            return true;
+        }
+        if (draggingListHue) {
+            draggingListHue = false;
+            Config.save();
             return true;
         }
         if (draggingHue) {
@@ -1234,7 +1412,7 @@ public class MenuScreen extends Screen {
 
     private void settings(DrawContext ctx, int mx, int my) {
         button(ctx, "<", 124, 16, 18, mx, my);
-        textFit(ctx, MODULES[module] + " SETTINGS", 150, 20, 1.25f, 268, ink());
+        textFit(ctx, moduleName(module) + " SETTINGS", 150, 20, 1.25f, 268, ink());
 
         if (module == FREECAM) {
             description(ctx, "Fly the camera while you stay still.",
@@ -1439,6 +1617,11 @@ public class MenuScreen extends Screen {
             naming = false;
             Profiles.rename(profile, typed);
         }
+        if (renaming >= 0) {
+            if (!typed.isBlank()) ModuleList.rename(renaming, typed); // or it keeps the one it had
+            renaming = -1;
+            Config.save();
+        }
         Setting setting = typing;
         typing = null;
         if (setting == null) return;
@@ -1455,24 +1638,29 @@ public class MenuScreen extends Screen {
         centered(ctx, label, x + w / 2, y + 5, w - 4, ink());
     }
 
-    private void settingsClick(int mx, int my) {
-        listening = false;
-        Setting[] numbers = numbers(module);
+    /** Whether you clicked one of these numbers, or the buttons next to it. */
+    private boolean steppersClick(Setting[] numbers, int top, int apart, int mx, int my) {
         for (int i = 0; i < numbers.length; i++) {
             Setting setting = numbers[i];
-            int y = numbersY() + i * 24;
+            int y = top + i * apart;
             if (inside(mx, my, 290, y, 18, 18)) {
                 change(setting, setting.get() - setting.step);
-                return;
             } else if (inside(mx, my, 380, y, 18, 18)) {
                 change(setting, setting.get() + setting.step);
-                return;
             } else if (inside(mx, my, 311, y, 66, 18)) {
                 typing = setting;
                 typed = "";
-                return;
+            } else {
+                continue;
             }
+            return true;
         }
+        return false;
+    }
+
+    private void settingsClick(int mx, int my) {
+        listening = false;
+        if (steppersClick(numbers(module), numbersY(), 24, mx, my)) return;
         if (inside(mx, my, 124, 16, 18, 18)) {
             settingsOpen = false;
         } else if (module == SPEED && inside(mx, my, 290, 92, 108, 18)) {
@@ -1549,7 +1737,7 @@ public class MenuScreen extends Screen {
             if (key.key() == 256) return; // Esc: the menu always needs a key
             for (int i = 0; i < MODULE_COUNT; i++) {
                 if (!moduleKey(i).matchesKey(key)) continue;
-                takenBy = MODULES[i];
+                takenBy = moduleName(i);
                 return;
             }
         } else if (QualityOfCraft.openKey.matchesKey(key)) {
@@ -1565,6 +1753,17 @@ public class MenuScreen extends Screen {
         if (animation.isClosing()) return true;
         animation.endPreview();
         finishTyping(); // clicking anywhere else keeps what you typed
+        if (click.button() == 1 && tab == 0 && !settingsOpen) {
+            layout();
+            int mx = (int) ((click.x() - left) / scale), my = (int) ((click.y() - top) / scale);
+            optionsFor = -1;
+            finishTyping();
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; inList(my) && i < order.size(); i++) {
+                if (inside(mx, my, cellX(i), cellY(i), CELL_W, CELL_H)) openOptions(order.get(i), mx, my);
+            }
+            return true;
+        }
         if (click.button() == 0) {
             confirmed = confirming; // clicking anything else cancels it
             confirming = null;
@@ -1580,6 +1779,8 @@ public class MenuScreen extends Screen {
                     listening = false;
                 } else if (tab == PROFILES && profile != null) {
                     openProfile(null);
+                } else if (tab == THEME && styling) {
+                    styling = false;
                 } else {
                     close();
                 }
@@ -1587,9 +1788,15 @@ public class MenuScreen extends Screen {
             }
             int mx = (int) ((sx - left) / scale);
             int my = (int) ((sy - top) / scale);
+            if (optionsFor >= 0) { // picks one of them, or closes them
+                if (inside(mx, my, optionsX, optionsY + 2, OPTION_W, optionsHeight() - 4)) optionsClick(mx, my);
+                optionsFor = -1;
+                return true;
+            }
             for (int i = 0; i < TABS.length; i++) {
                 if (inside(mx, my, 8, tabY(i), 100, 23)) {
                     tab = i;
+                    styling = false;
                     people = null;
                     befriending = false;
                     friendName = "";
@@ -1616,7 +1823,8 @@ public class MenuScreen extends Screen {
                 return true;
             }
             if (tab == THEME) {
-                themeClick(mx, my);
+                if (styling) styleClick(mx, my);
+                else themeClick(mx, my);
                 return true;
             }
             if (tab == 0 && settingsOpen) {
@@ -1630,15 +1838,16 @@ public class MenuScreen extends Screen {
                 dragScroll(my);
                 return true;
             }
-            for (int i = 0; tab == 0 && inList(my) && i < MODULES.length; i++) {
+            List<Integer> order = ModuleList.order();
+            for (int i = 0; tab == 0 && inList(my) && i < order.size(); i++) {
                 int x = cellX(i), y = cellY(i);
                 if (inside(mx, my, x + CELL_W - 23, y + 6, 17, 17)) {
-                    module = i;
+                    module = order.get(i);
                     settingsOpen = true;
                     return true;
                 }
                 if (inside(mx, my, x, y, CELL_W, CELL_H)) {
-                    toggle(i);
+                    toggle(order.get(i));
                     return true;
                 }
             }
@@ -1660,9 +1869,12 @@ public class MenuScreen extends Screen {
             if (key.key() == 259 && !friendName.isEmpty()) friendName = friendName.substring(0, friendName.length() - 1); // Backspace
             return true;
         }
-        if (naming) {
+        if (naming || renaming >= 0) {
             if (key.key() == 257 || key.key() == 335) finishTyping(); // either Enter key
-            if (key.key() == 256) naming = false; // Esc
+            if (key.key() == 256) { // Esc
+                naming = false;
+                renaming = -1;
+            }
             if (key.key() == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
             return true;
         }
@@ -1674,6 +1886,14 @@ public class MenuScreen extends Screen {
             if (key.key() == 257 || key.key() == 335) finishTyping(); // either Enter key
             if (key.key() == 256) typing = null; // Esc
             if (key.key() == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1); // Backspace
+            return true;
+        }
+        if (optionsFor >= 0 && key.key() == 256) { // Esc
+            optionsFor = -1;
+            return true;
+        }
+        if (tab == THEME && styling && typing == null && key.key() == 256) { // Esc goes back to the rest of the theme
+            styling = false;
             return true;
         }
         if (settingsOpen && coloring != null) {
@@ -1707,7 +1927,7 @@ public class MenuScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private static int faded(int color) {
+    static int faded(int color) {
         return alpha >= 1 ? color : (int) ((color >>> 24) * alpha) << 24 | color & 0xFFFFFF;
     }
 
