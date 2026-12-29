@@ -15,8 +15,11 @@ public final class Theme {
     // Pink, purple, blue, teal, green, gold, red, gray
     public static final int[] PRESETS = {PINK_HUE, 270, 215, 175, 125, 38, 352, -1};
 
+    private static final int ROUND = 12000; // milliseconds for the rainbow to go through all its colors
+
     /** Recolors one of the original pink/plum colors to the chosen hue. */
     public static int color(int argb) {
+        if (Config.themeRainbow) return shift(argb, (int) (System.currentTimeMillis() % ROUND * 360 / ROUND), false);
         return shift(argb, Config.themeHue, Config.themeGray);
     }
 

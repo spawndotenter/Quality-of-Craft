@@ -31,9 +31,9 @@ final class Profiles {
             this.label = label;
         }
 
-        /** Which part a saved setting belongs to, or null if it's about the profile itself. */
+        /** Which part a saved setting belongs to, or null if it never comes along. */
         static Part of(String key) {
-            if (key.startsWith("profile.")) return null;
+            if (key.startsWith("profile.") || key.startsWith("friends.")) return null; // friends stay your friends
             if (key.startsWith("key.")) return KEYBINDS;
             if (key.startsWith("theme.")) return THEME;
             return key.startsWith("menu.") || key.equals("noLimits") ? CONFIG : MODULES;

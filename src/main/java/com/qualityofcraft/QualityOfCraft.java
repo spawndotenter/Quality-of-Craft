@@ -59,6 +59,9 @@ public class QualityOfCraft implements ClientModInitializer {
         // 71 = G
         speedKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.speed", 71, category));
+        // 78 = N
+        aimAssistKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.aim", 78, category));
         // -1 = no key until you pick one
         autoStepKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.auto_step", -1, category));
@@ -103,8 +106,6 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.anti_hunger", -1, category));
         toggleSneakKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.toggle_sneak", -1, category));
-        aimAssistKey = KeyBindingHelper.registerKeyBinding(
-                new KeyBinding("key.quality_of_craft.aim_assist", -1, category));
         spectateKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.spectate", -1, category));
         // 81 = Q, 69 = E
@@ -117,6 +118,8 @@ public class QualityOfCraft implements ClientModInitializer {
         Profiles.find();
         XRay.register();
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(PacketMine::render);
+        HudElementRegistry.addLast(Identifier.of("quality_of_craft", "enabled"),
+                (ctx, tickCounter) -> EnabledList.render(ctx));
         HudElementRegistry.addLast(Identifier.of("quality_of_craft", "toast"),
                 (ctx, tickCounter) -> Toast.render(ctx));
         // The list of players moves down for it. Moving all of its layer works no matter which mod draws the list.
@@ -128,14 +131,14 @@ public class QualityOfCraft implements ClientModInitializer {
         });
         // Round button in the top right of the title screen and pause menu, and next to it whether there's a new version
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof TitleScreen || screen instanceof GameMenuScreen) {
-                Screens.getButtons(screen).add(
-                        new MenuButton(screen, width - MenuButton.SIZE - 8, 8));
-            }
-            if (screen instanceof TitleScreen) {
-                NewsButton news = new NewsButton(width - MenuButton.SIZE - 16, 9);
+            int x = width - MenuButton.SIZE - 8, y = 8;
+            if (screen instanceof TitleScreen) { // first, so the round button ends up on top
+                NewsButton news = new NewsButton(x, y);
                 Screens.getButtons(screen).add(news);
                 ScreenEvents.afterTick(screen).register(open -> news.update());
+            }
+            if (screen instanceof TitleScreen || screen instanceof GameMenuScreen) {
+                Screens.getButtons(screen).add(new MenuButton(screen, x, y));
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

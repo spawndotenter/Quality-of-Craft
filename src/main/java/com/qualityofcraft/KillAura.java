@@ -42,9 +42,10 @@ public final class KillAura {
         return first.contains(Hitboxes.id(entity.getType()));
     }
 
-    /** Whether it can be hurt and isn't yours. */
+    /** Whether it can be hurt, and isn't your friend or pet. */
     static boolean fair(ClientPlayerEntity player, Entity entity) {
         if (!entity.isAlive() || !entity.isAttackable() || entity.isConnectedThroughVehicle(player)) return false;
+        if (Friends.is(entity)) return false;
         if (entity instanceof PlayerEntity other && (other.isCreative() || other.isSpectator())) return false;
         return !(entity instanceof TameableEntity pet && pet.isOwner(player));
     }

@@ -2,6 +2,7 @@ package com.qualityofcraft;
 
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.entity.Entity;
 
 /** Picked blocks or entities, each with its own color or a rainbow, and a tracer if it should have one. */
 final class Marks {
@@ -27,6 +28,29 @@ final class Marks {
         int rgb() {
             return rainbow ? hue(System.currentTimeMillis() % ROUND * 360f / ROUND) : color;
         }
+
+        /** Written as FF5555, with a 1 in front of it for a rainbow and a + at the end for a tracer. */
+        static Mark parse(String saved) {
+            int color = Integer.parseInt(saved.replace("+", ""), 16);
+            Mark mark = new Mark(color & 0xFFFFFF, saved.endsWith("+"));
+            mark.rainbow = (color & RAINBOW) != 0;
+            return mark;
+        }
+
+        String save() {
+            return String.format("%06X", color | (rainbow ? RAINBOW : 0)) + (tracer ? "+" : "");
+        }
+    }
+
+    static final int FRIEND = 0x55FF55;
+
+    boolean showFriends = true; // in their own color, whether or not players are picked
+    Mark friend = new Mark(FRIEND, false);
+
+    /** How this entity should look, or null if it shouldn't be shown. */
+    Mark of(Entity entity) {
+        if (Friends.is(entity)) return showFriends ? friend : null;
+        return all.get(Hitboxes.id(entity.getType()));
     }
 
     final Map<String, Mark> all = new TreeMap<>(); // by id
@@ -45,25 +69,19 @@ final class Marks {
         if (all.remove(id) != null) version++;
     }
 
-    /** Written as minecraft:pig=FF5555, with a 1 in front of the color for a rainbow and a + at the end for a tracer. */
+    /** Written as minecraft:pig=FF5555,minecraft:cow=55FF55. */
     void load(String saved) {
         all.clear();
         version++;
         for (String part : saved.split(",")) {
             String[] halves = part.trim().split("=");
-            if (halves.length != 2) continue;
-            boolean tracer = halves[1].endsWith("+");
-            int color = Integer.parseInt(halves[1].replace("+", ""), 16);
-            Mark mark = new Mark(color & 0xFFFFFF, tracer);
-            mark.rainbow = (color & RAINBOW) != 0;
-            all.put(halves[0], mark);
+            if (halves.length == 2) all.put(halves[0], Mark.parse(halves[1]));
         }
     }
 
     String save() {
         StringBuilder saved = new StringBuilder();
-        all.forEach((id, mark) -> saved.append(saved.length() == 0 ? "" : ",").append(id).append('=')
-                .append(String.format("%06X", mark.color | (mark.rainbow ? RAINBOW : 0))).append(mark.tracer ? "+" : ""));
+        all.forEach((id, mark) -> saved.append(saved.length() == 0 ? "" : ",").append(id).append('=').append(mark.save()));
         return saved.toString();
     }
 }

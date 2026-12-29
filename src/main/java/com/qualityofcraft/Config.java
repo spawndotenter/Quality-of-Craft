@@ -40,11 +40,13 @@ public final class Config {
     public static String openAnimation = "instant"; // one of MenuAnimation.NAMES
     public static String closeAnimation = "instant";
     public static int openMs = 500, closeMs = 500, blurMs = 500; // how long each one takes
+    public static boolean showEnabled = true; // the modules that are on, in the corner of the screen
     public static boolean blur = true;      // the background, while the menu is open
     public static boolean blurFade = false; // or all at once
 
     public static int themeHue = Theme.PINK_HUE;
     public static boolean themeGray;
+    public static boolean themeRainbow; // going through every color, instead of one
     public static boolean legacyMenu; // the dark look of 1.0.0
     public static final String DEFAULT_FONT = "rounded";
     public static final int DEFAULT_SIZE = 150, MAX_SIZE = 200;
@@ -98,6 +100,12 @@ public final class Config {
             hungerSprint = Boolean.parseBoolean(p.getProperty("antiHunger.sprint", "true"));
             hungerGround = Boolean.parseBoolean(p.getProperty("antiHunger.ground", "true"));
             spectateStop = Boolean.parseBoolean(p.getProperty("spectate.stopWhenHurt", "true"));
+            Friends.load(java.util.Arrays.asList(p.getProperty("friends.names", "").split(",")));
+            for (Marks marks : new Marks[] {Esp.marks, Tracers.marks}) {
+                String name = marks == Esp.marks ? "esp" : "tracers";
+                marks.showFriends = Boolean.parseBoolean(p.getProperty(name + ".friends", "true"));
+                marks.friend = Marks.Mark.parse(p.getProperty(name + ".friendColor", String.format("%06X", Marks.FRIEND)));
+            }
             Setting.limitAll();
             for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
                 if (p.containsKey(key)) marks(key).load(p.getProperty(key));
@@ -121,11 +129,13 @@ public final class Config {
             openMs = clampTime(Integer.parseInt(p.getProperty("menu.openMs", "500")));
             closeMs = clampTime(Integer.parseInt(p.getProperty("menu.closeMs", "500")));
             blurMs = clampTime(Integer.parseInt(p.getProperty("menu.blurMs", "500")));
+            showEnabled = Boolean.parseBoolean(p.getProperty("menu.showEnabled", "true"));
             blur = Boolean.parseBoolean(p.getProperty("menu.blur", "true"));
             blurFade = Boolean.parseBoolean(p.getProperty("menu.blurFade", "false"));
             themeHue = clamp(Integer.parseInt(
                     p.getProperty("theme.hue", Integer.toString(Theme.PINK_HUE))), 0, 359);
             legacyMenu = Boolean.parseBoolean(p.getProperty("theme.legacy", "false"));
+            themeRainbow = Boolean.parseBoolean(p.getProperty("theme.rainbow", "false"));
             themeGray = Boolean.parseBoolean(p.getProperty("theme.gray", "false"));
             menuSize = clamp(Integer.parseInt(p.getProperty("theme.size", Integer.toString(DEFAULT_SIZE))), 60, MAX_SIZE);
             String f = p.getProperty("theme.font", DEFAULT_FONT);
@@ -181,6 +191,11 @@ public final class Config {
         p.setProperty("aimAssist.range", Double.toString(aimRange));
         p.setProperty("aimAssist.angle", Integer.toString(aimAngle));
         p.setProperty("aimAssist.whitelist", String.join(",", AimAssist.whitelist));
+        p.setProperty("friends.names", String.join(",", Friends.names));
+        p.setProperty("esp.friends", Boolean.toString(Esp.marks.showFriends));
+        p.setProperty("esp.friendColor", Esp.marks.friend.save());
+        p.setProperty("tracers.friends", Boolean.toString(Tracers.marks.showFriends));
+        p.setProperty("tracers.friendColor", Tracers.marks.friend.save());
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {
@@ -194,10 +209,12 @@ public final class Config {
         p.setProperty("menu.closeMs", Integer.toString(closeMs));
         p.setProperty("menu.blurMs", Integer.toString(blurMs));
         p.setProperty("menu.blur", Boolean.toString(blur));
+        p.setProperty("menu.showEnabled", Boolean.toString(showEnabled));
         p.setProperty("menu.blurFade", Boolean.toString(blurFade));
         p.setProperty("theme.hue", Integer.toString(themeHue));
         p.setProperty("theme.legacy", Boolean.toString(legacyMenu));
         p.setProperty("theme.gray", Boolean.toString(themeGray));
+        p.setProperty("theme.rainbow", Boolean.toString(themeRainbow));
         p.setProperty("theme.size", Integer.toString(menuSize));
         p.setProperty("theme.font", font);
         p.setProperty("theme.defaults", "2");

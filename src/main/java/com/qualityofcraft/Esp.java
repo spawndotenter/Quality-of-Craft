@@ -17,7 +17,7 @@ public final class Esp {
     /** RGB, or -1 if it doesn't get an outline. */
     public static int color(Entity entity) {
         if (!active || entity == MinecraftClient.getInstance().player || Spectate.isEyes(entity)) return -1;
-        Marks.Mark mark = marks.all.get(Hitboxes.id(entity.getType()));
+        Marks.Mark mark = marks.of(entity);
         return mark == null ? -1 : mark.rgb();
     }
 
