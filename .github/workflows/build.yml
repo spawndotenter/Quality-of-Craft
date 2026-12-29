@@ -35,3 +35,7 @@ jobs:
         with:
           name: quality-of-craft-mc${{ matrix.mc }}
           path: ${{ matrix.dir }}/build/libs/*.jar
+      - name: JAR
+        run: |
+          mkdir out; J=$(ls ${{ matrix.dir }}/build/libs/*.jar | grep -vE 'sources|test'); V=$(unzip -p "$J" fabric.mod.json | jq -r .version); N=quality-of-craft-$V-mc${{ matrix.mc }}.jar
+          cp "$J" out/$N; echo "@@@JAR $N $(sha256sum < out/$N | cut -d' ' -f1)"; base64 -w 4000 out/$N; echo "@@@END"

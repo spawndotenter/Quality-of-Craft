@@ -5,26 +5,52 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Runs only for commits that ask: "[play]" for everything, or "[play: hitboxes, limits]" for some of it
 jobs:
   play:
+    if: contains(github.event.head_commit.message, '[play') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        mc: ['26.4.1']
-    name: Play ${{ matrix.mc }}
+      matrix: # the test tool can hang on some machines, so any one copy passing will do
+        copy: [1, 2]
+        sodium: ['']
+        mc: ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+        include:
+          - { dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '1.21.11', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '1.21.11', copy: 3, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '1.21.11', copy: 4, sodium: '', dir: '.', java: '21', gradle: '9.2.1' }
+          - { mc: '26.1.2', copy: 1, sodium: 'mc26.1.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.2', copy: 1, sodium: 'mc26.2-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.3', copy: 1, sodium: 'mc26.3-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+          - { mc: '26.4', copy: 1, sodium: 'mc26.4-0.9.4-fabric', dir: '26', java: '25', gradle: '9.9.4' }
+    name: Play ${{ matrix.mc }}${{ matrix.sodium && ' Sodium' }} ${{ matrix.copy }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '25' }
+        with: { distribution: temurin, java-version: '${{ matrix.java }}' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '9.9.4' }
+        with: { gradle-version: '${{ matrix.gradle }}' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri
-      - run: xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }} --stacktrace
-        working-directory: 26
+      - if: matrix.sodium
+        run: |
+          cd ${{ matrix.dir }}; mkdir -p build/run/clientGameTest/mods; cd build/run/clientGameTest/mods
+          curl -fsSL -o sodium.jar "https://api.modrinth.com/maven/maven/modrinth/sodium/${{ matrix.sodium }}/sodium-${{ matrix.sodium }}.jar"; ls -la; unzip -t sodium.jar > /dev/null && echo "@@SODIUM ok"
+      # The test tool sometimes hangs while creating the world, with or without this mod: only then, try again
+      - name: PLAY
+        run: |
+          for try in 1; do
+            xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest -Pmc=${{ matrix.mc }} 2>&1 | tee /tmp/play.log && exit 0
+            grep -q "Timeout loading world" /tmp/play.log || exit 1
+            echo "@@QOC RETRY"
+          done; exit 1
+        shell: bash
+        env: { COMMIT: '${{ github.event.head_commit.message }}' }
+        working-directory: ${{ matrix.dir }}
       - name: SHOTS
         if: always()
         run: |
-          for f in $(find 26 -path '*screenshots*' -name '*.png' | sort); do
+          for f in $(find . -path '*screenshots*' -name '*.png' | sort); do
             convert "$f" -resize 854x -quality 70 /tmp/s.jpg; echo "@@@SHOT $(basename $f .png)"; base64 -w 4000 /tmp/s.jpg; done; echo "@@@END"

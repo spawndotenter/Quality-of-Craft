@@ -64,6 +64,11 @@ public final class PacketMine {
         }
     }
 
+    /** Anything started that the server is still working on, or about to be. */
+    static boolean isBusy() {
+        return !queued.isEmpty() || finishing != null;
+    }
+
     public static int size() {
         return queued.size();
     }
@@ -111,7 +116,7 @@ public final class PacketMine {
             holdAdds = true;
             return;
         }
-        if (!holdAdds || holdWait > 0 || Freecam.active || player.isUsingItem()) return;
+        if (!holdAdds || holdWait > 0 || Spectate.away() || player.isUsingItem()) return;
         if (!(client.hitResult instanceof BlockHitResult)) return;
         BlockHitResult hit = (BlockHitResult) client.hitResult;
         BlockPos pos = hit.getBlockPos();
@@ -179,6 +184,7 @@ public final class PacketMine {
     }
 
     private static void start(LocalPlayer player, Job job) {
+        if (AntiHunger.active) AntiHunger.sayGround(player);
         job.started = ticks;
         send(player, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, job);
     }
@@ -194,7 +200,9 @@ public final class PacketMine {
     }
 
     private static boolean inReach(LocalPlayer player, Job job) {
-        return player.isWithinBlockInteractionRange(job.pos, 0.5);
+        // The server allows one block past the normal reach, and the Reach module may already use some of it
+        double margin = Minecraft.getInstance().isLocalServer() ? 0.5 : Math.min(0.5, 1 - Reach.blocks());
+        return player.isWithinBlockInteractionRange(job.pos, margin);
     }
 
     /** How far along the server should be, from 0 to 1, with the tool you're holding now. */

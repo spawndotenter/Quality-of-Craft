@@ -15,7 +15,7 @@ public class MenuButton extends ClickableWidget {
     public static final int SIZE = 24;
     private static final Identifier ICON =
             Identifier.of("quality_of_craft", "textures/gui/menu_button.png");
-    private static final Identifier CIRCLE =
+    static final Identifier CIRCLE =
             Identifier.of("quality_of_craft", "textures/gui/circle.png");
 
     private final Screen parent;

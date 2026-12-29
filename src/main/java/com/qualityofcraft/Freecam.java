@@ -31,6 +31,7 @@ public final class Freecam {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null) return;
+        Spectate.disable();
         x = player.getX();
         y = player.getEyeY();
         z = player.getZ();

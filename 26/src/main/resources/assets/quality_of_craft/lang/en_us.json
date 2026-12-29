@@ -11,5 +11,22 @@
   "key.quality_of_craft.air_jump": "Toggle Air Jump",
   "key.quality_of_craft.speed_mine": "Toggle Speed Mine",
   "key.quality_of_craft.packet_mine": "Toggle Packet Mine",
-  "key.category.quality_of_craft.main": "Quality of Craft"
+  "key.category.quality_of_craft.main": "Quality of Craft",
+  "key.quality_of_craft.xray": "X-Ray",
+  "key.quality_of_craft.reach": "Reach",
+  "key.quality_of_craft.hitboxes": "Hitboxes",
+  "key.quality_of_craft.auto_totem": "Auto Totem",
+  "key.quality_of_craft.kill_aura": "Kill Aura",
+  "key.quality_of_craft.block_esp": "Block ESP",
+  "key.quality_of_craft.tracers": "Tracers",
+  "key.quality_of_craft.esp": "ESP",
+  "key.quality_of_craft.long_jump": "Long Jump",
+  "key.quality_of_craft.jump_power": "Jump Power",
+  "key.quality_of_craft.anti_hunger": "Anti-Hunger",
+  "key.quality_of_craft.toggle_sneak": "Toggle Sneak",
+  "key.quality_of_craft.aim": "Aim Assist",
+  "key.quality_of_craft.blink": "Blink",
+  "key.quality_of_craft.spectate": "Spectate",
+  "key.quality_of_craft.spectate_previous": "Spectate: previous player",
+  "key.quality_of_craft.spectate_next": "Spectate: next player"
 }

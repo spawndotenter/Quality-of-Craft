@@ -6,7 +6,7 @@ import net.minecraft.util.math.Vec3d;
 
 /** Jump again while you're in the air, as often as you like. */
 public final class AirJump {
-    private static final double JUMP = 0.42;   // the game's own jump speed
+    private static final float JUMP = 0.42f;   // the game's own jump speed
     private static final double SPRINT = 0.2;  // the nudge a sprinting jump gives you
 
     public static boolean active;
@@ -30,7 +30,7 @@ public final class AirJump {
                 || player.getAbilities().flying;
         boolean inAir = !supported && !wasSupported;
         wasSupported = supported;
-        if (active && tapped && inAir && !Freecam.active) jump(player);
+        if (active && tapped && inAir && !Spectate.away()) jump(player);
     }
 
     /** The same push a normal jump gives, including the extra nudge while sprinting. */
@@ -42,6 +42,7 @@ public final class AirJump {
             x -= Math.sin(angle) * SPRINT;
             z += Math.cos(angle) * SPRINT;
         }
-        player.setVelocity(x, JUMP, z);
+        player.setVelocity(x, JumpPower.push(player, JUMP), z);
+        LongJump.jumped(player);
     }
 }

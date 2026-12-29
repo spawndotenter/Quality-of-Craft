@@ -13,7 +13,7 @@ public class MenuButton extends BaseWidget {
     public static final int SIZE = 24;
     private static final Identifier ICON =
             Identifier.fromNamespaceAndPath("quality_of_craft", "textures/gui/menu_button.png");
-    private static final Identifier CIRCLE =
+    static final Identifier CIRCLE =
             Identifier.fromNamespaceAndPath("quality_of_craft", "textures/gui/circle.png");
 
     private final Screen parent;

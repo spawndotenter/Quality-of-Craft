@@ -16,7 +16,11 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
-/** Walk on water and lava. Hold sneak to go under. */
+/**
+ * Walk on water and lava. Hold sneak to go under.
+ * Servers run their own gravity on you between packets, so lava there still burns you without
+ * Fire Resistance. Nothing the client sends can stop that.
+ */
 public final class Jesus {
     public static boolean active;
 
@@ -25,7 +29,7 @@ public final class Jesus {
     }
 
     /** You, on the client or on your own singleplayer server. */
-    static boolean isYou(Entity entity) {
+    public static boolean isYou(Entity entity) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (entity == client.player) return entity != null;
         return client.player != null && client.isInSingleplayer() && entity instanceof PlayerEntity
@@ -39,7 +43,7 @@ public final class Jesus {
         FluidState fluid = state.getFluidState();
         if (fluid.isEmpty()) return null;
         Entity entity = ((EntityShapeContext) context).getEntity();
-        if (entity == null || !isYou(entity) || entity.isSneaking()) return null;
+        if (entity == null || !isYou(entity) || ToggleSneak.byHand(entity)) return null;
         double height = fluid.getHeight(world, pos);
         if (entity.getY() < pos.getY() + height - 1.0e-5) return null; // already below it
         return VoxelShapes.cuboid(0, 0, 0, 1, height, 1);
@@ -68,9 +72,9 @@ public final class Jesus {
 
     /** If you end up in the fluid, carry you back to the top. */
     public static Vec3d rise(Entity entity, MovementType type, Vec3d movement) {
-        if (!active || Freecam.active || type != MovementType.SELF) return movement;
+        if (!active || Spectate.away() || type != MovementType.SELF) return movement;
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-        if (entity != player || player.isSneaking() || player.getAbilities().flying
+        if (entity != player || ToggleSneak.byHand(player) || player.getAbilities().flying
                 || player.hasVehicle() || !(player.isTouchingWater() || player.isInLava())) {
             return movement;
         }

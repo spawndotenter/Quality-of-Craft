@@ -4,7 +4,6 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +21,6 @@ public final class Fly {
     private static final int DIP_EVERY = 20;
 
     public static boolean active;
-    public static boolean dipping; // true only while the dip packet below is being built
     private static LocalPlayer started; // who has already taken off, instant mode only
     private static int sinceDip;
 
@@ -62,7 +60,7 @@ public final class Fly {
                 player.setDeltaMovement(v.x, player.onGround() ? 0.3 : 0, v.z);
                 abilities.flying = true;
                 if (Config.flyLegacy) player.onUpdateAbilities();
-            } else if (!abilities.flying && !(player.onGround() && player.isShiftKeyDown())) {
+            } else if (!abilities.flying && !(player.onGround() && ToggleSneak.byHand(player))) {
                 // Landing normally ends flight, so start it again unless you're sneaking on the ground
                 abilities.flying = true;
                 if (Config.flyLegacy) player.onUpdateAbilities();
@@ -79,7 +77,7 @@ public final class Fly {
     /**
      * Vanilla kicks you for "flying" after about four seconds in the air. Its check is whether you
      * have moved down by more than 1/32 of a block lately, so a small dip once a second clears it.
-     * Your next ordinary movement packet puts the position back, so nothing moves on screen.
+     * The movement packet after that one puts the position back, so nothing moves on screen.
      */
     private static void keepServerQuiet(Minecraft client, LocalPlayer player) {
         if (client.isLocalServer() || !player.getAbilities().flying || player.onGround()
@@ -89,14 +87,7 @@ public final class Fly {
         }
         if (++sinceDip < DIP_EVERY) return;
         sinceDip = 0;
-        dipping = true; // this one packet must read as a fall, so it isn't rewritten below
-        try {
-            player.connection.send(new ServerboundMovePlayerPacket.Pos(
-                    player.getX(), player.getY() - 0.0625, player.getZ(),
-                    false, player.horizontalCollision));
-        } finally {
-            dipping = false;
-        }
+        Nudge.next(Math.min(player.getY(), player.yo) - 0.0625);
     }
 
     /** Default mode on servers: outgoing movement packets say "on the ground" while you're flying. */
