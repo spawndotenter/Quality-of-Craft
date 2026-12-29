@@ -106,6 +106,22 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(15);
     }
 
+    /** How many degrees off the husk's middle you're aiming, to the side. */
+    private double[] aim() {
+        return new double[] {me(p -> Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(p.getYaw() + 45)))};
+    }
+
+    /** Waits for Aim Assist to get there: where you're aiming then, and how many ticks it took. */
+    private double[] assisted() {
+        int ticks = 0;
+        while (ticks < 400 && aim()[0] > 1) {
+            game.waitTick();
+            ticks++;
+        }
+        game.waitTicks(2);
+        return new double[] {aim()[0], ticks};
+    }
+
     /** Blocks per second while walking or sprinting in a straight line. */
     private double pace(boolean sprint) {
         arena();
@@ -859,7 +875,16 @@ public class PlayTest implements FabricClientGameTest {
         check("theme, config and keybinds too", setup().equals(a + blue), setup());
         game.takeScreenshot("profile-all");
         on(second);
-        clickMenu(171, 201); // save
+        clickMenu(171, 201); // save, which has to ask by now
+        game.waitTicks(1);
+        game.takeScreenshot("profile-confirm");
+        on(first);
+        clickMenu(271, 201); // loading instead cancels it
+        check("saving asks first", setup().equals(a + blue), setup());
+        on(second);
+        clickMenu(171, 201);
+        clickMenu(171, 201);
+        game.takeScreenshot("profile-saved");
         on(first);
         clickMenu(271, 201);
         check("saving updates it", setup().equals(b + pink), setup());
@@ -871,6 +896,30 @@ public class PlayTest implements FabricClientGameTest {
         game.waitTicks(1);
 
         clickMenu(133, 25);
+        clickMenu(364, 25); // a new one, which the first save is for
+        input.pressKey(GLFW.GLFW_KEY_ENTER);
+        on(() -> Config.moveSpeed = 12);
+        clickMenu(171, 201);
+        on(() -> Config.moveSpeed = 13);
+        clickMenu(171, 201); // asks
+        game.waitTicks(1);
+        clickMenu(300, 235); // nothing there, so it only cancels
+        clickMenu(171, 201); // asks again
+        on(() -> Config.moveSpeed = 14);
+        input.pressKey(ESC);
+        clickMenu(314, 85); // the button in the list asks too
+        game.waitTicks(1);
+        game.takeScreenshot("profiles-confirm");
+        on(() -> Profiles.load(Profiles.all.get(1)));
+        double once = game.computeOnClient(mc -> Config.moveSpeed);
+        on(() -> Config.moveSpeed = 15);
+        clickMenu(314, 85);
+        on(() -> { Config.moveSpeed = 16; Profiles.load(Profiles.all.get(1)); });
+        double twice = game.computeOnClient(mc -> Config.moveSpeed);
+        check("only the first save doesn't ask", once == 12 && twice == 15, once + ", " + twice);
+        on(() -> Profiles.delete(Profiles.all.get(1)));
+        on(second);
+        game.waitTicks(1);
         for (int i = 0; i < 19; i++) {
             clickMenu(364, 25);
             input.pressKey(ESC); // stop naming it
@@ -1607,6 +1656,68 @@ public class PlayTest implements FabricClientGameTest {
             check("TNT, falling and Strict", (tnt + falling + strict).equals("iron_sword totem_of_undying".repeat(3)),
                     tnt + " / " + falling + " / " + strict);
             run("effect clear @a", "clear @a");
+        });
+        section("aim assist", () -> {
+            arena();
+            String still = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
+            // 45 degrees to the left. The cow is nearer to the crosshair, but isn't on the list.
+            run("summon husk 3.5 100 3.5" + still, "summon cow 1.5 100 3.5 {NoAI:1b,Silent:1b}");
+            look(0, -40);
+            game.waitTicks(5);
+            double[] off = aim();
+            on(() -> AimAssist.active = true);
+            game.waitTicks(1);
+            double[] start = aim();
+            double[] end = assisted();
+            check("Aim Assist turns to the target", off[0] > 40 && start[0] > end[0] + 5 && end[0] < 1.5,
+                    off[0] + " -> " + start[0] + " -> " + end[0] + " after " + end[1] + " ticks");
+            check("and ends up aiming at it", game.computeOnClient(mc -> mc.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult hit
+                    && Hitboxes.id(hit.getEntity().getType()).equals("minecraft:husk")), "");
+            if (!dedicated) game.takeScreenshot("aim-assist");
+            look(0, 0);
+            input.pressKey(MENU);
+            game.waitTicks(20);
+            double inMenu = me(p -> p.getYaw());
+            input.pressKey(MENU);
+            on(() -> { AimAssist.active = false; Config.aimAngle = 30; });
+            look(0, 0);
+            on(() -> AimAssist.active = true);
+            game.waitTicks(20);
+            double tooWide = me(p -> p.getYaw());
+            on(() -> { Config.aimAngle = 60; Config.aimRange = 2; });
+            game.waitTicks(20);
+            double tooFar = me(p -> p.getYaw());
+            on(() -> Config.aimRange = 6);
+            on(() -> AimAssist.active = false);
+            run("fill 1 100 2 3 102 2 stone", "fill 2 100 1 2 102 3 stone");
+            game.waitTicks(10);
+            on(() -> AimAssist.active = true);
+            game.waitTicks(20);
+            double hidden = me(p -> p.getYaw());
+            on(() -> AimAssist.active = false);
+            check("leaves you alone otherwise", inMenu == 0 && tooWide == 0 && tooFar == 0 && hidden == 0,
+                    inMenu + " " + tooWide + " " + tooFar + " " + hidden);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(24);
+            game.takeScreenshot("settings-aim");
+            clickMenu(389, 101);
+            clickMenu(340, 173);
+            game.waitTicks(1);
+            game.takeScreenshot("aim-list");
+            input.pressKey(ESC);
+            String kept = game.computeOnClient(mc -> {
+                AimAssist.whitelist.clear();
+                Config.aimStrength = 1;
+                Config.load();
+                return Config.aimStrength + " " + Config.aimRange + " " + Config.aimAngle + " " + AimAssist.whitelist.equals(KillAura.whitelist);
+            });
+            check("its settings are kept", kept.equals("5.0 6.0 60 true"), kept);
+            on(() -> { Config.aimStrength = 4; Config.save(); });
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("kill aura", () -> {
             arena();

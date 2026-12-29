@@ -32,6 +32,8 @@ public final class Config {
     public static boolean hungerSprint = true, hungerGround = true; // what Anti-Hunger keeps from the server
     public static boolean spectateStop = true; // when you take damage
     public static int auraTargets = 1; // attacked at once
+    public static double aimStrength = 4, aimRange = 6; // Aim Assist
+    public static int aimAngle = 60; // how far from your crosshair a target can be
     public static boolean flyInstant = true; // flying as soon as it is turned on
     public static boolean flyLegacy = false; // the 1.7 behavior: jump once to take off
 
@@ -88,6 +90,9 @@ public final class Config {
             totemFall = Boolean.parseBoolean(p.getProperty("autoTotem.fall", "true"));
             totemExplosion = Boolean.parseBoolean(p.getProperty("autoTotem.explosion", "true"));
             auraTargets = Integer.parseInt(p.getProperty("killAura.targets", "1"));
+            aimStrength = Double.parseDouble(p.getProperty("aimAssist.strength", "4"));
+            aimRange = Double.parseDouble(p.getProperty("aimAssist.range", "6"));
+            aimAngle = Integer.parseInt(p.getProperty("aimAssist.angle", "60"));
             longJump = Double.parseDouble(p.getProperty("longJump.distance", "2"));
             jumpPower = Double.parseDouble(p.getProperty("jumpPower.height", "2"));
             hungerSprint = Boolean.parseBoolean(p.getProperty("antiHunger.sprint", "true"));
@@ -102,6 +107,9 @@ public final class Config {
             }
             if (p.containsKey("killAura.whitelist")) {
                 Hitboxes.fill(KillAura.whitelist, java.util.Arrays.asList(p.getProperty("killAura.whitelist").split(",")));
+            }
+            if (p.containsKey("aimAssist.whitelist")) {
+                Hitboxes.fill(AimAssist.whitelist, java.util.Arrays.asList(p.getProperty("aimAssist.whitelist").split(",")));
             }
             Hitboxes.setTargets(java.util.Arrays.asList(
                     p.getProperty("hitboxes.entities", Hitboxes.DEFAULT_TARGETS).split(",")));
@@ -169,6 +177,10 @@ public final class Config {
         p.setProperty("antiHunger.sprint", Boolean.toString(hungerSprint));
         p.setProperty("antiHunger.ground", Boolean.toString(hungerGround));
         p.setProperty("spectate.stopWhenHurt", Boolean.toString(spectateStop));
+        p.setProperty("aimAssist.strength", Double.toString(aimStrength));
+        p.setProperty("aimAssist.range", Double.toString(aimRange));
+        p.setProperty("aimAssist.angle", Integer.toString(aimAngle));
+        p.setProperty("aimAssist.whitelist", String.join(",", AimAssist.whitelist));
         p.setProperty("killAura.first", String.join(",", KillAura.first));
         p.setProperty("killAura.whitelist", String.join(",", KillAura.whitelist));
         for (String key : new String[] {"blockEsp.blocks", "tracers.entities", "esp.entities"}) {

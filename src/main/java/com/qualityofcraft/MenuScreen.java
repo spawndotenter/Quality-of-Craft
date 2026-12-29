@@ -42,13 +42,13 @@ public class MenuScreen extends Screen {
         "AIR JUMP", "SPEED MINE", "PACKET MINE",
         "X-RAY", "REACH", "HITBOXES", "AUTO TOTEM", "KILL AURA",
         "BLOCK ESP", "TRACERS", "ESP",
-        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE"};
+        "LONG JUMP", "JUMP POWER", "ANTI-HUNGER", "TOGGLE SNEAK", "SPECTATE", "AIM ASSIST"};
     private static final int FREECAM = 0, SPEED = 1, AUTO_STEP = 2, FLY = 3, JESUS = 4, NO_FALL = 5,
             AUTO_SWING = 6, CRITICAL = 7,
             AIR_JUMP = 8, SPEED_MINE = 9, PACKET_MINE = 10,
             XRAY = 11, REACH = 12, HITBOXES = 13, AUTO_TOTEM = 14, KILL_AURA = 15,
             BLOCK_ESP = 16, TRACERS = 17, ESP = 18,
-            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22, SPECTATE = 23;
+            LONG_JUMP = 19, JUMP_POWER = 20, ANTI_HUNGER = 21, TOGGLE_SNEAK = 22, SPECTATE = 23, AIM_ASSIST = 24;
 
     static final int MODULE_COUNT = MODULES.length;
 
@@ -79,7 +79,8 @@ public class MenuScreen extends Screen {
     // The list of blocks or entities that some settings open
     private static final int PICK_Y = 64, PICK_ROW = 20;
     private static final Picks HITBOX_PICKS = new Picks(Hitboxes.targets), AURA_FIRST = new Picks(KillAura.first),
-            AURA_PICKS = new Picks(KillAura.whitelist), BLOCK_PICKS = new Picks(BlockEsp.marks, true),
+            AURA_PICKS = new Picks(KillAura.whitelist), AIM_PICKS = new Picks(AimAssist.whitelist),
+            BLOCK_PICKS = new Picks(BlockEsp.marks, true),
             TRACER_PICKS = new Picks(Tracers.marks, false), ESP_PICKS = new Picks(Esp.marks, false);
 
     private record Entry(String id, String name, String lower) {}
@@ -101,6 +102,7 @@ public class MenuScreen extends Screen {
     private static float profileScroll;
     private Profiles.Profile profile; // the one whose page is open, or null
     private boolean naming, deleting, draggingProfiles;
+    private Profiles.Profile confirming, confirmed; // whose Save asks to be clicked again, and whose just was
     private Profiles.Profile answered; // whose button last did something, what it says now, and since when
     private String button = "", answer = "";
     private long answeredAt;
@@ -732,13 +734,19 @@ public class MenuScreen extends Screen {
         return 90 + part.ordinal() * 23;
     }
 
-    /** Says for a moment that a button worked. */
+    /** Asks to be sure, or says for a moment that a button worked. */
     private String label(Profiles.Profile of, String name) {
+        if (of == confirming && name.equals("Save")) return "Confirm?";
         boolean recent = of == answered && name.equals(button) && System.nanoTime() - answeredAt < 1_500_000_000L;
         return recent ? answer : name;
     }
 
     private void useProfile(Profiles.Profile of, String name) {
+        if (name.equals("Save") && !of.fresh && of != confirmed) {
+            confirming = of; // this would replace what it has
+            return;
+        }
+        of.fresh = false;
         if (name.equals("Save")) {
             answer = Profiles.save(of) ? "Saved" : "Failed";
         } else {
@@ -752,6 +760,7 @@ public class MenuScreen extends Screen {
 
     private void openProfile(Profiles.Profile of) {
         profile = of;
+        confirming = null;
         naming = deleting = false;
     }
 
@@ -971,6 +980,7 @@ public class MenuScreen extends Screen {
             case HITBOXES: return Hitboxes.active;
             case AUTO_TOTEM: return AutoTotem.active;
             case KILL_AURA: return KillAura.active;
+            case AIM_ASSIST: return AimAssist.active;
             case BLOCK_ESP: return BlockEsp.active;
             case TRACERS: return Tracers.active;
             case ESP: return Esp.active;
@@ -1000,6 +1010,7 @@ public class MenuScreen extends Screen {
             case HITBOXES: Hitboxes.toggle(); break;
             case AUTO_TOTEM: AutoTotem.toggle(); break;
             case KILL_AURA: KillAura.toggle(); break;
+            case AIM_ASSIST: AimAssist.toggle(); break;
             case BLOCK_ESP: BlockEsp.toggle(); break;
             case TRACERS: Tracers.toggle(); break;
             case ESP: Esp.toggle(); break;
@@ -1029,6 +1040,7 @@ public class MenuScreen extends Screen {
             case HITBOXES: return QualityOfCraft.hitboxesKey;
             case AUTO_TOTEM: return QualityOfCraft.autoTotemKey;
             case KILL_AURA: return QualityOfCraft.killAuraKey;
+            case AIM_ASSIST: return QualityOfCraft.aimAssistKey;
             case BLOCK_ESP: return QualityOfCraft.blockEspKey;
             case TRACERS: return QualityOfCraft.tracersKey;
             case ESP: return QualityOfCraft.espKey;
@@ -1111,6 +1123,10 @@ public class MenuScreen extends Screen {
                     "range, all around you, each time your", "weapon is charged. Skips your own pets.");
             pickRow(ctx, "Target first", AURA_FIRST, 116, mx, my);
             pickRow(ctx, "Entity whitelist", AURA_PICKS, 140, mx, my);
+        } else if (module == AIM_ASSIST) {
+            description(ctx, "Turns you toward whatever on your list is",
+                    "closest to your crosshair, if you can see", "it and it's within this range and angle.");
+            pickRow(ctx, "Entity whitelist", AIM_PICKS, 164, mx, my);
         } else if (module == BLOCK_ESP) {
             description(ctx, "Highlights the blocks you pick through",
                     "walls. Each has its own color, and a", "tracer leading to it if you like.");
@@ -1207,6 +1223,7 @@ public class MenuScreen extends Screen {
             case REACH: return new Setting[] {Setting.ENTITY_REACH, Setting.BLOCK_REACH};
             case HITBOXES: return new Setting[] {Setting.HITBOX_SCALE};
             case KILL_AURA: return new Setting[] {Setting.AURA_TARGETS};
+            case AIM_ASSIST: return new Setting[] {Setting.AIM_STRENGTH, Setting.AIM_RANGE, Setting.AIM_ANGLE};
             case LONG_JUMP: return new Setting[] {Setting.LONG_JUMP};
             case JUMP_POWER: return new Setting[] {Setting.JUMP_POWER};
             case AUTO_TOTEM: return Config.totemStrict ? new Setting[] {Setting.TOTEM_DELAY}
@@ -1309,6 +1326,8 @@ public class MenuScreen extends Screen {
             pick(AURA_FIRST);
         } else if (module == KILL_AURA && inside(mx, my, 290, 140, 108, 18)) {
             pick(AURA_PICKS);
+        } else if (module == AIM_ASSIST && inside(mx, my, 290, 164, 108, 18)) {
+            pick(AIM_PICKS);
         } else if (module == FLY && inside(mx, my, 290, 116, 108, 18)) {
             Config.flyInstant = !Config.flyInstant;
             Fly.restart();
@@ -1333,7 +1352,7 @@ public class MenuScreen extends Screen {
 
     /** Some have extra rows, so their keybind sits lower. */
     private int keyY() {
-        if (module == AUTO_TOTEM && !Config.totemStrict) return 194;
+        if (module == AUTO_TOTEM && !Config.totemStrict || module == AIM_ASSIST) return 194;
         return module == FLY || module == KILL_AURA || module == SPECTATE ? 170 : 145;
     }
 
@@ -1360,6 +1379,8 @@ public class MenuScreen extends Screen {
         animation.endPreview();
         finishTyping(); // clicking anywhere else keeps what you typed
         if (click.button() == 0) {
+            confirmed = confirming; // clicking anything else cancels it
+            confirming = null;
             layout();
             double sx = click.x(), sy = click.y();
             if (sx >= 4 && sx <= 22 && sy >= 4 && sy <= 31) {

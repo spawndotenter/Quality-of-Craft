@@ -43,6 +43,7 @@ final class Profiles {
     static final class Profile {
         final int number; // its file's name, and its place in the list
         String name;
+        boolean fresh; // just made, so saving it for the first time replaces nothing you'd miss
         final Set<Part> parts = EnumSet.noneOf(Part.class);
         private final Properties saved = new Properties();
 
@@ -103,6 +104,7 @@ final class Profiles {
         while (named("Profile " + i)) i++;
         Profile profile = new Profile(number, "Profile " + i);
         profile.parts.add(Part.MODULES);
+        profile.fresh = true;
         all.add(profile);
         save(profile);
         return profile;

@@ -42,11 +42,15 @@ public final class KillAura {
         return first.contains(Hitboxes.id(entity.getType()));
     }
 
-    private static boolean wanted(ClientPlayerEntity player, Entity entity) {
+    /** Whether it can be hurt and isn't yours. */
+    static boolean fair(ClientPlayerEntity player, Entity entity) {
         if (!entity.isAlive() || !entity.isAttackable() || entity.isConnectedThroughVehicle(player)) return false;
         if (entity instanceof PlayerEntity other && (other.isCreative() || other.isSpectator())) return false;
-        if (entity instanceof TameableEntity pet && pet.isOwner(player)) return false;
-        return (isFirst(entity) || whitelist.contains(Hitboxes.id(entity.getType())))
+        return !(entity instanceof TameableEntity pet && pet.isOwner(player));
+    }
+
+    private static boolean wanted(ClientPlayerEntity player, Entity entity) {
+        return fair(player, entity) && (isFirst(entity) || whitelist.contains(Hitboxes.id(entity.getType())))
                 && player.canAttackEntityIn(entity.getBoundingBox(), 0); // Reach counts here
     }
 
