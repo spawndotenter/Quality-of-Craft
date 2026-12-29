@@ -17,6 +17,7 @@ Uses Yarn names (Mojang's in `26/`). Code is in `src/main/java/com/qualityofcraf
 - `Updates.java` looks for a new version when the game starts, and `NewsButton.java` tells you about it on the title screen
 - `Toast.java` the message at the top when you use a module's key
 - `EnabledList.java` the modules that are on, in the corner of the screen, and your status effects
+- `ColorMixer.java` the page for mixing any color
 - `ModuleList.java` the names you gave modules, and your favorites
 - `Friends.java` the players you've added as friends
 - `Freecam.java` the Freecam module

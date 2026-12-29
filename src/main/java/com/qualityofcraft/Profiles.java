@@ -201,6 +201,10 @@ final class Profiles {
         for (String key : profile.saved.stringPropertyNames()) {
             if (profile.parts.contains(Part.of(key))) wanted.setProperty(key, profile.saved.getProperty(key));
         }
+        if (profile.parts.contains(Part.THEME)) { // a hue from before these existed
+            if (!profile.saved.containsKey("theme.custom")) wanted.setProperty("theme.custom", "");
+            if (!profile.saved.containsKey("theme.rainbow")) wanted.setProperty("theme.rainbow", "false");
+        }
         boolean xray = XRay.active, liquids = Config.xrayLiquids;
         boolean instant = Config.flyInstant, legacy = Config.flyLegacy;
         int transparency = Config.xrayTransparency;

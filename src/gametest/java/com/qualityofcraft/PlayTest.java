@@ -1814,6 +1814,87 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> { Config.hideEnabled = Config.hidePopups = false; Speed.active = Esp.active = KillAura.active = NoFallDamage.active = AimAssist.active = false; });
             run("effect clear @a");
         });
+        section("color mixer", () -> {
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            clickMenu(50, 47);
+            game.takeScreenshot("dropper-theme");
+            clickMenu(409, 201);
+            game.takeScreenshot("mixer-start");
+            String[] numbers = {"0", "255", "184"};
+            for (int i = 0; i < 3; i++) {
+                clickMenu(326, 52 + i * 28);
+                input.typeChars(numbers[i]);
+                if (i == 1) game.takeScreenshot("mixer-typing");
+                input.pressKey(GLFW.GLFW_KEY_ENTER);
+            }
+            game.waitTicks(1);
+            game.takeScreenshot("mixer");
+            String typed = game.computeOnClient(mc -> { Config.load(); return Integer.toHexString(Config.themeCustom) + " " + Integer.toHexString(Theme.color(Theme.PINK)); });
+            check("a mixed theme color", typed.equals("ffb8 ff00ffb8"), typed);
+            clickMenu(205, 122); // the middle of the square
+            String middle = game.computeOnClient(mc -> Integer.toHexString(Config.themeCustom));
+            clickMenu(145, 216); // an eighth into the bar
+            String turned = game.computeOnClient(mc -> Integer.toHexString(Config.themeCustom));
+            clickMenu(415, 108); // all the way up on blue
+            String slid = game.computeOnClient(mc -> Integer.toHexString(Config.themeCustom));
+            check("the square, bar and sliders", middle.matches("(3f|40)(7f|80|81)6[c-f]") && turned.matches("(7f|80|81)(6[f0-9]|7[0-4])(3f|40)")
+                    && slid.equals(turned.substring(0, 4) + "ff"), middle + " " + turned + " " + slid);
+            for (int color : new int[] {0x000000, 0xFFFFFF, 0x104020, 0xFFFF00}) {
+                on(() -> Config.themeCustom = color);
+                game.waitTicks(1);
+                input.pressKey(ESC);
+                game.waitTicks(1);
+                on(() -> { Config.themeCustom = color; KillAura.active = true; });
+                clickMenu(50, 20);
+                game.waitTicks(1);
+                game.takeScreenshot("mixed-" + Integer.toHexString(color));
+                clickMenu(50, 47);
+                clickMenu(409, 201);
+                on(() -> KillAura.active = false);
+            }
+            input.pressKey(ESC);
+            clickMenu(133, 175); // pink again
+            check("picking another color ends it", game.computeOnClient(mc -> Config.themeCustom == -1 && Theme.color(Theme.PINK) == Theme.PINK), "");
+            clickMenu(364, 121);
+            clickMenu(409, 199);
+            clickMenu(326, 52);
+            input.typeChars("20");
+            input.pressKey(GLFW.GLFW_KEY_ENTER);
+            clickMenu(326, 136); // alpha
+            input.typeChars("128");
+            input.pressKey(GLFW.GLFW_KEY_ENTER);
+            game.waitTicks(1);
+            game.takeScreenshot("mixer-list");
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            game.takeScreenshot("mixer-list-done");
+            String list = game.computeOnClient(mc -> { Config.load(); return Config.listColor + " " + Config.listTransparency; });
+            check("the module display's color", list.equals("#148AE6 50"), list);
+            on(() -> { Config.resetList(); Config.save(); });
+            input.pressKey(ESC);
+            clickMenu(50, 20);
+            openSettings(17); // Tracers
+            clickMenu(344, 149); // friends' color
+            clickMenu(409, 104);
+            clickMenu(326, 136);
+            input.typeChars("64");
+            input.pressKey(GLFW.GLFW_KEY_ENTER);
+            game.waitTicks(1);
+            game.takeScreenshot("mixer-mark");
+            String faint = game.computeOnClient(mc -> { Config.load(); return Tracers.marks.friend.save() + " " + Integer.toHexString(Tracers.marks.friend.argb()); });
+            check("a see-through tracer", faint.equals("55FF55@40 4055ff55"), faint);
+            input.pressKey(ESC);
+            game.waitTicks(1);
+            game.takeScreenshot("dropper-mark");
+            on(() -> { Tracers.marks.friend.alpha = 255; Config.save(); });
+            input.pressKey(ESC);
+            input.pressKey(ESC);
+            clickMenu(50, 20);
+            input.pressKey(MENU);
+            game.waitTicks(2);
+        });
         section("blink", () -> {
             arena();
             run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air", "tp @a 0.5 100 -10 0 0");

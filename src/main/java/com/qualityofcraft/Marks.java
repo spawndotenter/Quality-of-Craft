@@ -17,6 +17,7 @@ final class Marks {
 
     static final class Mark {
         int color; // RGB
+        int alpha = 255; // how solid it is, where that works
         boolean rainbow, tracer;
 
         Mark(int color, boolean tracer) {
@@ -29,16 +30,22 @@ final class Marks {
             return rainbow ? hue(System.currentTimeMillis() % ROUND * 360f / ROUND) : color;
         }
 
-        /** Written as FF5555, with a 1 in front of it for a rainbow and a + at the end for a tracer. */
+        int argb() {
+            return alpha << 24 | rgb();
+        }
+
+        /** Written as FF5555, with a 1 in front of it for a rainbow, @80 behind it for its alpha and a + at the end for a tracer. */
         static Mark parse(String saved) {
-            int color = Integer.parseInt(saved.replace("+", ""), 16);
+            String[] halves = saved.replace("+", "").split("@");
+            int color = Integer.parseInt(halves[0], 16);
             Mark mark = new Mark(color & 0xFFFFFF, saved.endsWith("+"));
             mark.rainbow = (color & RAINBOW) != 0;
+            if (halves.length > 1) mark.alpha = Integer.parseInt(halves[1], 16) & 255;
             return mark;
         }
 
         String save() {
-            return String.format("%06X", color | (rainbow ? RAINBOW : 0)) + (tracer ? "+" : "");
+            return String.format("%06X", color | (rainbow ? RAINBOW : 0)) + (alpha < 255 ? String.format("@%02X", alpha) : "") + (tracer ? "+" : "");
         }
     }
 

@@ -18,6 +18,7 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 - The modules that are on show in the top right of your screen, with your status effects on the left. Change how they look in Theme > Module display, or hide them in Config.
 - Right-click a module to favorite it, which puts it at the top of the list, or to rename it
 - Speed can add to your normal speed instead of always going the same speed
+- Mix any color you want with the dropper button next to every color bar
 - Rainbow theme, and a rainbow square in every color picker
 - Profiles can save module names, and Save asks before it replaces a profile
 - Config can hide the popup about turning a module on or off

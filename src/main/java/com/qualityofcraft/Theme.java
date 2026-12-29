@@ -19,6 +19,7 @@ public final class Theme {
 
     /** Recolors one of the original pink/plum colors to the chosen hue. */
     public static int color(int argb) {
+        if (!Config.themeRainbow && Config.themeCustom >= 0) return tint(argb, Config.themeCustom);
         return Config.themeRainbow ? rainbow(argb) : shift(argb, Config.themeHue, Config.themeGray);
     }
 
@@ -28,12 +29,47 @@ public final class Theme {
             case "menu": return color(argb);
             case "rainbow": return rainbow(argb);
             case "gray": return shift(argb, PINK_HUE, true);
-            default: return shift(argb, Integer.parseInt(Config.listColor), false);
+            default:
+                if (Config.listColor.startsWith("#")) return tint(argb, Integer.parseInt(Config.listColor.substring(1), 16));
+                return shift(argb, Integer.parseInt(Config.listColor), false);
         }
     }
 
     private static int rainbow(int argb) {
         return shift(argb, (int) (System.currentTimeMillis() % ROUND * 360 / ROUND), false);
+    }
+
+    static final int PINK = 0xFFFF8AE6; // what the whole look is built around
+    private static final float[] PINK_HSV = toHsv(PINK);
+
+    /**
+     * Recolors one of the original colors to go with one you mixed: the pink becomes exactly that, and the rest follows.
+     * Backgrounds and text stay as light or dark as they are, so you can always read the menu.
+     */
+    static int tint(int argb, int rgb) {
+        float[] from = toHsv(argb), to = toHsv(rgb);
+        if (from[1] == 0) return argb; // white stays white
+        float strength = Math.min(1, from[1] * to[1] / PINK_HSV[1]), light = from[2];
+        if (from[1] > 0.4f && from[2] > 0.7f) { // borders, and what's on or picked
+            light *= to[2];
+            if (from[1] > 0.6f && !Config.legacyMenu) { // has to stand out from the white of what's off
+                float most = shine(argb) * 1.2f + 0.3f * strength, now = shine(hsv(to[0], strength, light));
+                if (now > most) light *= most / now;
+            }
+        }
+        return argb & 0xFF000000 | hsv((from[0] + to[0] - PINK_HSV[0] + 720) % 360, strength, light);
+    }
+
+    /** How light a color appears, up to 1. */
+    private static float shine(int rgb) {
+        return (0.3f * (rgb >> 16 & 255) + 0.59f * (rgb >> 8 & 255) + 0.11f * (rgb & 255)) / 255;
+    }
+
+    /** Its hue in degrees, how strong it is and how light, the last two up to 1. */
+    static float[] toHsv(int rgb) {
+        float[] hsv = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+        hsv[0] *= 360;
+        return hsv;
     }
 
     public static int shift(int argb, int hue, boolean gray) {
@@ -50,7 +86,7 @@ public final class Theme {
         return (argb & 0xFF000000) | hsv(h, gray ? 0 : d / max, max);
     }
 
-    private static int hsv(float h, float s, float v) {
+    static int hsv(float h, float s, float v) {
         float c = v * s, m = v - c;
         float x = c * (1 - Math.abs((h / 60) % 2 - 1));
         float r = 0, g = 0, b = 0;
