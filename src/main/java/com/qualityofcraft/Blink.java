@@ -25,7 +25,10 @@ public final class Blink {
      */
     private static final double CATCH_UP = 3;
 
-    private static final Queue<Packet<?>> held = new ArrayDeque<>(); // in the order they were meant to go
+    /** Something for the server, and where you were by then. */
+    private record Held(Packet<?> packet, Vec3d at) {}
+
+    private static final Queue<Held> held = new ArrayDeque<>(); // in the order they were meant to go
     private static boolean settled; // the server doesn't think you're floating, which it would kick you for after a while
     private static boolean sending;
     private static double lastY;    // in the last position that was sent
@@ -49,7 +52,7 @@ public final class Blink {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null || player != owner || player.isSleeping()) return false;
         if (!held.isEmpty() || active && settled) {
-            held.add(packet);
+            held.add(new Held(packet, player.getEntityPos()));
             return true;
         }
         if (packet instanceof PlayerMoveC2SPacket move) {
@@ -83,22 +86,16 @@ public final class Blink {
     }
 
     private static void send() {
-        Vec3d from = null;
+        Vec3d from = held.peek().at;
         int ticks = 0;
         sending = true;
         try {
             while (!held.isEmpty()) {
-                Vec3d to = held.peek() instanceof PlayerMoveC2SPacket move && move.changesPosition()
-                        ? new Vec3d(move.getX(0), move.getY(0), move.getZ(0))
-                        : held.peek() instanceof VehicleMoveC2SPacket ride ? ride.position() : null;
-                if (to != null) {
-                    if (from == null) from = to;
-                    if (ticks > 1 && to.distanceTo(from) > CATCH_UP) return; // the rest goes next time
-                    lastY = to.y;
-                }
-                Packet<?> packet = held.poll();
-                if (packet instanceof ClientTickEndC2SPacket) ticks++;
-                owner.networkHandler.sendPacket(packet);
+                if (ticks > 1 && held.peek().at.distanceTo(from) > CATCH_UP) return; // the rest goes next time
+                Held next = held.poll();
+                if (next.packet instanceof ClientTickEndC2SPacket) ticks++;
+                lastY = next.at.y;
+                owner.networkHandler.sendPacket(next.packet);
             }
         } finally {
             sending = false;
