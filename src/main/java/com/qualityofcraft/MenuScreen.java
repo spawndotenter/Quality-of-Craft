@@ -1180,8 +1180,8 @@ public class MenuScreen extends Screen {
         textFit(ctx, "Font", 126, 108, 1f, 150, ink());
         button(ctx, "", 290, 103, 108, mx, my);
         int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont);
-        Text font = Theme.apply(Text.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
-        ctx.drawText(textRenderer, font, 344 - textRenderer.getWidth(font) / 2, 108, faded(ink()), Config.legacyMenu);
+        Text example = Theme.apply(Text.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
+        ctx.drawText(textRenderer, example, 344 - textRenderer.getWidth(example) / 2, 108, faded(ink()), Config.legacyMenu);
         textFit(ctx, "Colored bar", 126, 129, 1f, 150, ink());
         button(ctx, Config.listBar ? "ON" : "OFF", 290, 124, 108, mx, my);
 

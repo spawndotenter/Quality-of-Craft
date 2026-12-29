@@ -851,7 +851,7 @@ public class MenuScreen extends BaseScreen {
             String name = entry.getProfile().name();
             // Servers also put things in there that aren't players
             if (name.isBlank() || name.contains(" ") || name.contains("\u00a7") || lists(name)) continue;
-            if (!name.equals(client.player.getNameForScoreboard())) others.add(name);
+            if (!name.equals(client.player.getScoreboardName())) others.add(name);
         }
         others.sort(String.CASE_INSENSITIVE_ORDER);
         people.addAll(others);
@@ -1185,8 +1185,8 @@ public class MenuScreen extends BaseScreen {
         textFit(ctx, "Font", 126, 108, 1f, 150, ink());
         button(ctx, "", 290, 103, 108, mx, my);
         int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont);
-        Component font = Theme.apply(Component.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
-        ctx.text(font, font, 344 - font.width(font) / 2, 108, faded(ink()), Config.legacyMenu);
+        Component example = Theme.apply(Component.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
+        ctx.text(font, example, 344 - font.width(example) / 2, 108, faded(ink()), Config.legacyMenu);
         textFit(ctx, "Colored bar", 126, 129, 1f, 150, ink());
         button(ctx, Config.listBar ? "ON" : "OFF", 290, 124, 108, mx, my);
 
