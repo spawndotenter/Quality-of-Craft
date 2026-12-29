@@ -40,6 +40,7 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyMapping antiHungerKey;
     public static KeyMapping toggleSneakKey;
     public static KeyMapping aimAssistKey;
+    public static KeyMapping blinkKey;
     public static KeyMapping spectateKey;
     public static KeyMapping spectatePreviousKey;
     public static KeyMapping spectateNextKey;
@@ -99,6 +100,8 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyMapping("key.quality_of_craft.anti_hunger", none, category));
         toggleSneakKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.toggle_sneak", none, category));
+        blinkKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.quality_of_craft.blink", none, category));
         spectateKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.quality_of_craft.spectate", none, category));
         spectatePreviousKey = KeyMappingHelper.registerKeyMapping(
@@ -128,6 +131,7 @@ public class QualityOfCraft implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Freecam.tick(client);
             Spectate.tick(client);
+            Blink.tick(client);
             Fly.tick(client);
             LongJump.tick(client);
             AntiHunger.tick(client);
@@ -158,6 +162,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
             onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
             onKey(client, aimAssistKey, "Aim Assist", AimAssist::toggle, () -> AimAssist.active);
+            onKey(client, blinkKey, "Blink", Blink::toggle, () -> Blink.active);
             onKey(client, spectateKey, "Spectate", Spectate::toggle, () -> Spectate.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);

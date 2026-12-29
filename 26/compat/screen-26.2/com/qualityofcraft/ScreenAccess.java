@@ -24,7 +24,7 @@ final class ScreenAccess {
 
     /** What F3 shows. */
     static boolean debugShown(Minecraft client) {
-        return client.gui.hud.getDebugOverlay().showDebugScreen();
+        return client.debugEntries.isOverlayVisible();
     }
 
     static Identifier effectIcon(Holder<MobEffect> effect) {

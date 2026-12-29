@@ -13,6 +13,7 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 
 **New since 1.2.3**
 - **Aim Assist**, a new module that turns your view toward the closest target on its list. It's on the N key.
+- **Blink**, a new module that keeps your movement from the server until you turn it off, then quickly sends all of it
 - **Friends** tab: Kill Aura, Aim Assist and Auto Swing leave your friends alone, and ESP and Tracers can show them in their own color or not at all
 - The modules that are on show in the top right of your screen, with your status effects on the left. Change how they look in Theme > Module display, or hide them in Config.
 - Right-click a module to favorite it, which puts it at the top of the list, or to rename it
@@ -29,4 +30,5 @@ Client-side Fabric mod. Pick the jar that matches your Minecraft version and put
 - You can't get on a boat or horse while Toggle Sneak is on.
 - On 26.3 and newer servers, a Critical hit lands about a tenth of a second after you click.
 - Spectate only reaches players close enough for the server to send them to you.
+- While Blink is on, hits and mining still count from the spot where the server last saw you. If the server moves you, what you walked before that is dropped.
 - X-Ray works with Sodium.

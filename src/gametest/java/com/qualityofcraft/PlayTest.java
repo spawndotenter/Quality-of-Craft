@@ -1775,6 +1775,25 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> { Speed.active = Esp.active = KillAura.active = NoFallDamage.active = true; Toast.clear(); });
             game.waitTicks(2);
             game.takeScreenshot("enabled");
+            game.runOnClient(mc -> { // an F3 line that always shows, like a counter for your FPS
+                mc.debugHudEntryList.setEntryVisibility(net.minecraft.util.Identifier.ofVanilla("fps"),
+                        net.minecraft.client.gui.hud.debug.DebugHudEntryVisibility.ALWAYS_ON);
+            });
+            game.waitTicks(2);
+            boolean withFps = game.computeOnClient(mc -> EnabledList.isShown());
+            run("effect give @a speed 100 1");
+            game.takeScreenshot("enabled-fps");
+            game.runOnClient(mc -> {
+                mc.debugHudEntryList.setF3Enabled(true);
+            });
+            game.waitTicks(2);
+            boolean withF3 = game.computeOnClient(mc -> EnabledList.isShown());
+            game.runOnClient(mc -> {
+                mc.debugHudEntryList.setF3Enabled(false);
+                mc.debugHudEntryList.setEntryVisibility(net.minecraft.util.Identifier.ofVanilla("fps"),
+                        net.minecraft.client.gui.hud.debug.DebugHudEntryVisibility.IN_OVERLAY);
+            });
+            check("shown next to an FPS counter, but not with F3", withFps && !withF3, withFps + " " + withF3);
             run("effect give @a speed 100 1", "effect give @a hunger 100");
             on(() -> Config.legacyMenu = true);
             game.waitTicks(10);
@@ -1794,6 +1813,64 @@ public class PlayTest implements FabricClientGameTest {
             game.takeScreenshot("no-popup");
             on(() -> { Config.hideEnabled = Config.hidePopups = false; Speed.active = Esp.active = KillAura.active = NoFallDamage.active = AimAssist.active = false; });
             run("effect clear @a");
+        });
+        section("blink", () -> {
+            arena();
+            run("fill -3 99 -12 3 99 60 stone", "fill -3 100 -12 3 106 60 air", "tp @a 0.5 100 -10 0 0");
+            game.waitTicks(25);
+            Supplier<Double> seen = () -> serverMe(p -> p.getZ());
+            on(Blink::toggle);
+            double from = seen.get();
+            input.holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+            input.holdKey(W);
+            game.waitTicks(150); // long enough for the server to kick you if it thought you were floating
+            double frozen = seen.get(), here = me(p -> p.getZ());
+            check("Blink keeps you still on the server", Math.abs(frozen - from) < 0.01 && here > from + 30, from + " " + frozen + " " + here);
+            on(Blink::toggle); // still running
+            game.waitTicks(1);
+            input.releaseKey(W);
+            input.releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+            int ticks = 0;
+            while (ticks++ < 100 && Math.abs(seen.get() - me(p -> p.getZ())) > 0.05) game.waitTick();
+            game.waitTicks(10);
+            double end = seen.get(), mine = me(p -> p.getZ());
+            check("then the server catches up without putting you back", mine >= here && Math.abs(end - mine) < 0.05 && ticks < 40,
+                    here + " " + end + " " + mine + " in " + ticks + " ticks");
+
+            run("tp @a 0.5 100 -10 0 0");
+            game.waitTicks(25);
+            input.holdKey(GLFW.GLFW_KEY_SPACE);
+            game.waitTicks(3);
+            on(Blink::toggle); // on the way up
+            input.releaseKey(GLFW.GLFW_KEY_SPACE);
+            game.waitTicks(20);
+            input.holdKey(W);
+            game.waitTicks(110);
+            input.releaseKey(W);
+            double jumped = seen.get(), walked = me(p -> p == null ? -99.0 : p.getZ());
+            check("turning it on in the air is not kicked", jumped < -9 && walked > jumped + 10, jumped + " " + walked);
+            run("tp @a 0.5 100 30 0 0");
+            game.waitTicks(5);
+            on(Blink::toggle);
+            game.waitTicks(20);
+            check("what you did before a teleport is dropped", Math.abs(seen.get() - 30) < 0.05 && Math.abs(me(p -> p.getZ()) - 30) < 0.05, seen.get());
+            on(Blink::toggle);
+            game.waitTicks(3);
+            run("kill @a");
+            game.waitTicks(5);
+            on(() -> MinecraftClient.getInstance().player.requestRespawn());
+            game.waitTicks(20);
+            check("it turns off when you die", game.computeOnClient(mc -> !Blink.active && mc.player.isAlive()), "");
+            on(() -> { if (MinecraftClient.getInstance().currentScreen != null) MinecraftClient.getInstance().setScreen(null); });
+            game.waitTicks(3);
+            if (dedicated) return;
+            input.pressKey(MENU);
+            game.waitTicks(2);
+            openSettings(25);
+            game.takeScreenshot("settings-blink");
+            input.pressKey(ESC);
+            input.pressKey(MENU);
+            game.waitTicks(2);
         });
         section("favorites", () -> {
             if (dedicated) return;

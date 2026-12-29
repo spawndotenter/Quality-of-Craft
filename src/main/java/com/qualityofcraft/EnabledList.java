@@ -29,7 +29,12 @@ final class EnabledList {
     /** The game only has room for its own status effects while this is false. */
     static boolean isShown() {
         MinecraftClient client = MinecraftClient.getInstance();
-        return !Config.hideEnabled && !client.options.hudHidden && !client.getDebugHud().shouldShowDebugHud();
+        return !Config.hideEnabled && !client.options.hudHidden && !client.debugHudEntryList.isF3Enabled();
+    }
+
+    /** Lines of the F3 screen can be set to always show. They're at the top too, so both lists start below them. */
+    private static int top() {
+        return EDGE + Math.min(MinecraftClient.getInstance().debugHudEntryList.getVisibleEntries().size(), 6) * 10;
     }
 
     static void render(DrawContext ctx) {
@@ -40,7 +45,7 @@ final class EnabledList {
             if (MenuScreen.isOn(i)) rows.add(row(MenuScreen.moduleName(i)));
         }
         rows.sort(Comparator.comparingInt(row -> -row.width)); // the longest at the top
-        draw(ctx, rows, ctx.getScaledWindowWidth() - EDGE, true);
+        draw(ctx, rows, ctx.getScaledWindowWidth() - EDGE, top(), true);
 
         if (Config.hideEffects) return;
         rows.clear();
@@ -49,15 +54,12 @@ final class EnabledList {
         effects.sort(Comparator.comparing((StatusEffectInstance effect) -> !effect.getEffectType().value().isBeneficial())
                 .thenComparing(effect -> effect.getEffectType().value().getName().getString()));
         for (StatusEffectInstance effect : effects) rows.add(row(effect, client.world.getTickManager().getTickRate()));
-        draw(ctx, rows, EDGE, false);
+        draw(ctx, rows, EDGE, top(), false);
     }
 
     /** Two rows to show in the Theme tab. */
     static void preview(DrawContext ctx, int right, int y) {
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(0, y - EDGE);
-        draw(ctx, List.of(row(MenuScreen.moduleName(MenuScreen.KILL_AURA)), row(MenuScreen.moduleName(MenuScreen.SPEED))), right, true);
-        ctx.getMatrices().popMatrix();
+        draw(ctx, List.of(row(MenuScreen.moduleName(MenuScreen.KILL_AURA)), row(MenuScreen.moduleName(MenuScreen.SPEED))), right, y, true);
     }
 
     private static String font() {
@@ -82,7 +84,7 @@ final class EnabledList {
     }
 
     /** One below the other from the top, ending at this edge or starting there. */
-    private static void draw(DrawContext ctx, List<Row> rows, int edge, boolean rightSide) {
+    private static void draw(DrawContext ctx, List<Row> rows, int edge, int top, boolean rightSide) {
         TextRenderer font = MinecraftClient.getInstance().textRenderer;
         // Without much of a background, the dark text would be hard to see
         boolean bare = Config.listBackground > 50;
@@ -90,7 +92,7 @@ final class EnabledList {
         int back = color(Shade.ROW, 100 - Config.listBackground);
         boolean shadow = bare || Config.legacyMenu;
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(edge, EDGE);
+        ctx.getMatrices().translate(edge, top);
         ctx.getMatrices().scale(Config.listSize / 100f, Config.listSize / 100f);
         int y = 0;
         for (Row row : rows) {

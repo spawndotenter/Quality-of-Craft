@@ -24,7 +24,7 @@ Uses Yarn names (Mojang's in `26/`). Code is in `src/main/java/com/qualityofcraf
 - `AutoStep.java`, `Fly.java`, `Jesus.java`, `NoFallDamage.java`, `AutoSwing.java`, `Critical.java`,
   `AirJump.java`, `SpeedMine.java`, `PacketMine.java`,
   `XRay.java`, `Reach.java`, `Hitboxes.java`, `AutoTotem.java`, `KillAura.java`, `AimAssist.java`,
-  `BlockEsp.java`, `Tracers.java`, `Esp.java`, `LongJump.java`, `JumpPower.java`, `AntiHunger.java`, `ToggleSneak.java` and `Spectate.java`, the other modules
+  `BlockEsp.java`, `Tracers.java`, `Esp.java`, `LongJump.java`, `JumpPower.java`, `AntiHunger.java`, `ToggleSneak.java`, `Spectate.java` and `Blink.java`, the other modules
 - `Config.java` saved settings, `Setting.java` their limits, and `Profiles.java` the profiles
 - `mixin/` hooks for the camera, mouse look and blocking clicks
 

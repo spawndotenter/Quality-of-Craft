@@ -30,6 +30,11 @@ final class EnabledList {
         return !Config.hideEnabled && !ScreenAccess.hudHidden(client) && !ScreenAccess.debugShown(client);
     }
 
+    /** Lines of the F3 screen can be set to always show. They're at the top too, so both lists start below them. */
+    private static int top() {
+        return EDGE + Math.min(Minecraft.getInstance().debugEntries.getCurrentlyEnabled().size(), 6) * 10;
+    }
+
     static void render(GuiGraphicsExtractor ctx) {
         Minecraft client = Minecraft.getInstance();
         if (!isShown() || client.player == null) return;
@@ -38,7 +43,7 @@ final class EnabledList {
             if (MenuScreen.isOn(i)) rows.add(row(MenuScreen.moduleName(i)));
         }
         rows.sort(Comparator.comparingInt(row -> -row.width)); // the longest at the top
-        draw(ctx, rows, ctx.guiWidth() - EDGE, true);
+        draw(ctx, rows, ctx.guiWidth() - EDGE, top(), true);
 
         if (Config.hideEffects) return;
         rows.clear();
@@ -47,15 +52,12 @@ final class EnabledList {
         effects.sort(Comparator.comparing((MobEffectInstance effect) -> !effect.getEffect().value().isBeneficial())
                 .thenComparing(effect -> effect.getEffect().value().getDisplayName().getString()));
         for (MobEffectInstance effect : effects) rows.add(row(effect, client.level.tickRateManager().tickrate()));
-        draw(ctx, rows, EDGE, false);
+        draw(ctx, rows, EDGE, top(), false);
     }
 
     /** Two rows to show in the Theme tab. */
     static void preview(GuiGraphicsExtractor ctx, int right, int y) {
-        ctx.pose().pushMatrix();
-        ctx.pose().translate(0, y - EDGE);
-        draw(ctx, List.of(row(MenuScreen.moduleName(MenuScreen.KILL_AURA)), row(MenuScreen.moduleName(MenuScreen.SPEED))), right, true);
-        ctx.pose().popMatrix();
+        draw(ctx, List.of(row(MenuScreen.moduleName(MenuScreen.KILL_AURA)), row(MenuScreen.moduleName(MenuScreen.SPEED))), right, y, true);
     }
 
     private static String font() {
@@ -80,7 +82,7 @@ final class EnabledList {
     }
 
     /** One below the other from the top, ending at this edge or starting there. */
-    private static void draw(GuiGraphicsExtractor ctx, List<Row> rows, int edge, boolean rightSide) {
+    private static void draw(GuiGraphicsExtractor ctx, List<Row> rows, int edge, int top, boolean rightSide) {
         Font font = Minecraft.getInstance().font;
         // Without much of a background, the dark text would be hard to see
         boolean bare = Config.listBackground > 50;
@@ -88,7 +90,7 @@ final class EnabledList {
         int back = color(Shade.ROW, 100 - Config.listBackground);
         boolean shadow = bare || Config.legacyMenu;
         ctx.pose().pushMatrix();
-        ctx.pose().translate(edge, EDGE);
+        ctx.pose().translate(edge, top);
         ctx.pose().scale(Config.listSize / 100f, Config.listSize / 100f);
         int y = 0;
         for (Row row : rows) {

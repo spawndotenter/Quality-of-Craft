@@ -42,6 +42,7 @@ public class QualityOfCraft implements ClientModInitializer {
     public static KeyBinding antiHungerKey;
     public static KeyBinding toggleSneakKey;
     public static KeyBinding aimAssistKey;
+    public static KeyBinding blinkKey;
     public static KeyBinding spectateKey;
     public static KeyBinding spectatePreviousKey;
     public static KeyBinding spectateNextKey;
@@ -106,6 +107,8 @@ public class QualityOfCraft implements ClientModInitializer {
                 new KeyBinding("key.quality_of_craft.anti_hunger", -1, category));
         toggleSneakKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.toggle_sneak", -1, category));
+        blinkKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.quality_of_craft.blink", -1, category));
         spectateKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.quality_of_craft.spectate", -1, category));
         // 81 = Q, 69 = E
@@ -148,6 +151,7 @@ public class QualityOfCraft implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Freecam.tick(client);
             Spectate.tick(client);
+            Blink.tick(client);
             Fly.tick(client);
             LongJump.tick(client);
             AntiHunger.tick(client);
@@ -178,6 +182,7 @@ public class QualityOfCraft implements ClientModInitializer {
             onKey(client, antiHungerKey, "Anti-Hunger", AntiHunger::toggle, () -> AntiHunger.active);
             onKey(client, toggleSneakKey, "Toggle Sneak", ToggleSneak::toggle, () -> ToggleSneak.active);
             onKey(client, aimAssistKey, "Aim Assist", AimAssist::toggle, () -> AimAssist.active);
+            onKey(client, blinkKey, "Blink", Blink::toggle, () -> Blink.active);
             onKey(client, spectateKey, "Spectate", Spectate::toggle, () -> Spectate.active);
             onKey(client, flyKey, "Fly", Fly::toggle, () -> Fly.active);
             onKey(client, speedKey, "Speed", Speed::toggle, () -> Speed.active);
