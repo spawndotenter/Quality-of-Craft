@@ -1661,8 +1661,8 @@ public class PlayTest implements FabricClientGameTest {
             arena();
             String still = " {NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{head:{id:stone_button}}}";
             // 45 degrees to the left. The cow is nearer to the crosshair, but isn't on the list.
-            run("summon husk 3.5 100 3.5" + still, "summon cow 1.5 100 3.5 {NoAI:1b,Silent:1b}");
-            look(0, -40);
+            run("summon husk 2.3 100 2.3" + still, "summon cow 1.5 100 3.5 {NoAI:1b,Silent:1b}");
+            look(0, -20);
             game.waitTicks(5);
             double[] off = aim();
             on(() -> AimAssist.active = true);
@@ -1674,8 +1674,9 @@ public class PlayTest implements FabricClientGameTest {
             check("and ends up aiming at it", game.computeOnClient(mc -> mc.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult hit
                     && Hitboxes.id(hit.getEntity().getType()).equals("minecraft:husk")), "");
             if (!dedicated) game.takeScreenshot("aim-assist");
-            look(0, 0);
             input.pressKey(MENU);
+            game.waitTicks(3);
+            look(0, 0);
             game.waitTicks(20);
             double inMenu = me(p -> p.getYaw());
             input.pressKey(MENU);
@@ -1684,12 +1685,12 @@ public class PlayTest implements FabricClientGameTest {
             on(() -> AimAssist.active = true);
             game.waitTicks(20);
             double tooWide = me(p -> p.getYaw());
-            on(() -> { Config.aimAngle = 60; Config.aimRange = 2; });
+            on(() -> { Config.aimAngle = 60; Config.aimRange = 1; });
             game.waitTicks(20);
             double tooFar = me(p -> p.getYaw());
             on(() -> Config.aimRange = 6);
             on(() -> AimAssist.active = false);
-            run("fill 1 100 2 3 102 2 stone", "fill 2 100 1 2 102 3 stone");
+            run("fill 1 100 1 1 102 1 stone");
             game.waitTicks(10);
             on(() -> AimAssist.active = true);
             game.waitTicks(20);
