@@ -1235,7 +1235,7 @@ public class MenuScreen extends BaseScreen {
         if (Config.listColor.equals("rainbow") || inside(mx, my, last, 170, 18, 18)) box(ctx, last - 2, 168, 22, 22, chosen());
         rainbow(ctx, last, 170, 18);
         for (int i = 0; i < HUE_W; i++) fill(ctx, HUE_X + i, 195, HUE_X + i + 1, 203, Theme.shift(0xFFFF8AE6, i * 360 / HUE_W, false));
-        dropper(ctx, 190, Config.listColor.startsWith("#"), mx, my);
+        dropper(ctx, 191, Config.listColor.startsWith("#"), mx, my);
 
         // On something like the sky and grass, so you can tell how see-through it is
         fill(ctx, 124, 212, 418, 226, 0xFF8DB4F2);
@@ -1269,7 +1269,7 @@ public class MenuScreen extends BaseScreen {
         } else if (inside(mx, my, HUE_X, 193, HUE_W, 12)) {
             draggingListHue = true;
             pickListHue(mx);
-        } else if (inside(mx, my, DROPPER_X, 190, 18, 18)) {
+        } else if (inside(mx, my, DROPPER_X, 191, 18, 18)) {
             mixer = new ColorMixer(this, "MODULE DISPLAY COLOR", Theme.list(Theme.PINK), rgb -> Config.listColor = Config.hex(rgb),
                     () -> 255 * (100 - Config.listTransparency) / 100,
                     alpha -> Config.listTransparency = Math.min(90, 100 - Math.round(alpha * 100 / 255f)));

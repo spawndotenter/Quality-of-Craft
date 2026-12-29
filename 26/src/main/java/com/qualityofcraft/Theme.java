@@ -49,15 +49,17 @@ public final class Theme {
     static int tint(int argb, int rgb) {
         float[] from = toHsv(argb), to = toHsv(rgb);
         if (from[1] == 0) return argb; // white stays white
-        float strength = Math.min(1, from[1] * to[1] / PINK_HSV[1]), light = from[2];
-        if (from[1] > 0.4f && from[2] > 0.7f) { // borders, and what's on or picked
-            light *= to[2];
-            if (from[1] > 0.6f && !Config.legacyMenu) { // has to stand out from the white of what's off
-                float most = shine(argb) * 1.2f + 0.3f * strength, now = shine(hsv(to[0], strength, light));
-                if (now > most) light *= most / now;
-            }
+        float more = to[1] / PINK_HSV[1], apart = from[0] - PINK_HSV[0];
+        boolean vivid = from[1] > 0.4f && from[2] > 0.7f, border = vivid && from[1] < 0.6f; // the rest of them mark what's on or picked
+        float strength = Math.min(1, from[1] * (vivid ? more : Math.min(more, 1.3f))), light = from[2];
+        // Without much color, what's left to tell things apart is how light they are
+        if (!border) light = shine(argb) + (light - shine(argb)) * Math.min(more, 1);
+        if (vivid) light *= to[2];
+        if (vivid && !border && !Config.legacyMenu) { // has to stand out from the white of what's off
+            float most = shine(argb) * 1.2f + 0.3f * strength, now = shine(hsv(to[0], strength, light));
+            if (now > most) light *= most / now;
         }
-        return argb & 0xFF000000 | hsv((from[0] + to[0] - PINK_HSV[0] + 720) % 360, strength, light);
+        return argb & 0xFF000000 | hsv((to[0] + apart * 0.35f + 720) % 360, strength, light);
     }
 
     /** How light a color appears, up to 1. */

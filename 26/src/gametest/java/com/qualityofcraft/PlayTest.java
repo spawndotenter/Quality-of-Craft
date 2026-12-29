@@ -1838,20 +1838,20 @@ public class PlayTest implements FabricClientGameTest {
             String turned = game.computeOnClient(mc -> Integer.toHexString(Config.themeCustom));
             clickMenu(415, 108); // all the way up on blue
             String slid = game.computeOnClient(mc -> Integer.toHexString(Config.themeCustom));
-            check("the square, bar and sliders", middle.matches("(3f|40)(7f|80|81)6[c-f]") && turned.matches("(7f|80|81)(6[f0-9]|7[0-4])(3f|40)")
+            check("the square, bar and sliders", middle.matches("[34].[78].[67].") && turned.matches("[78].[67].[34].")
                     && slid.equals(turned.substring(0, 4) + "ff"), middle + " " + turned + " " + slid);
-            for (int color : new int[] {0x000000, 0xFFFFFF, 0x104020, 0xFFFF00}) {
+            for (int color : new int[] {0x000000, 0xFFFFFF, 0x104020, 0xFFFF00, 0x00FFB8, 0xFF0000}) {
                 on(() -> Config.themeCustom = color);
                 game.waitTicks(1);
                 input.pressKey(ESC);
                 game.waitTicks(1);
-                on(() -> { Config.themeCustom = color; KillAura.active = true; });
+                on(() -> { Config.themeCustom = color; Freecam.active = false; Speed.active = true; });
                 clickMenu(50, 20);
                 game.waitTicks(1);
                 game.takeScreenshot("mixed-" + Integer.toHexString(color));
                 clickMenu(50, 47);
                 clickMenu(409, 201);
-                on(() -> KillAura.active = false);
+                on(() -> Speed.active = false);
             }
             input.pressKey(ESC);
             clickMenu(133, 175); // pink again
@@ -2123,7 +2123,7 @@ public class PlayTest implements FabricClientGameTest {
             float crit = pigDamage(() -> {
                 on(() -> KillAura.active = true);
                 game.waitTicks(5);
-                on(() -> KillAura.active = false);
+                on(() -> Speed.active = false);
             });
             on(() -> { KillAura.whitelist.remove("minecraft:pig"); Critical.active = false; });
             check("Kill Aura works with Critical", crit > 1.4 && crit < 1.6, crit);
