@@ -37,7 +37,8 @@ public class MenuScreen extends Screen {
         {".....##", "....##.", "...###.", "..###..", ".###...", "###....", "##....."},
     };
 
-    private static final String[] STAR = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
+    private static final String[] STAR = {
+            "....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#."};
     private static final String[] GEAR = {
         "...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."};
 
@@ -685,7 +686,7 @@ public class MenuScreen extends Screen {
         } else {
             textFit(ctx, moduleName(module), x + 15, y + 9, 1.5f, room, ink());
         }
-        if (favorite) icon(ctx, STAR, x + CELL_W - 35, y + 11, Shade.ON.get());
+        if (favorite) icon(ctx, STAR, x + CELL_W - 37, y + 10, Shade.ON.get());
         int gx = x + CELL_W - 23, gy = y + 6;
         box(ctx, gx, gy, 17, 17, inside(mx, my, gx, gy, 17, 17) ? pink() : Shade.GROOVE.get());
         icon(ctx, GEAR, gx + 4, gy + 4, ink());
@@ -1181,7 +1182,7 @@ public class MenuScreen extends Screen {
         int f = java.util.Arrays.asList(Theme.FONTS).indexOf(Config.listFont);
         Text font = Theme.apply(Text.literal(f < 0 ? "Same as menu" : Theme.FONT_NAMES[f]), f < 0 ? Config.font : Config.listFont);
         ctx.drawText(textRenderer, font, 344 - textRenderer.getWidth(font) / 2, 108, faded(ink()), Config.legacyMenu);
-        textFit(ctx, "Pink bar", 126, 129, 1f, 150, ink());
+        textFit(ctx, "Colored bar", 126, 129, 1f, 150, ink());
         button(ctx, Config.listBar ? "ON" : "OFF", 290, 124, 108, mx, my);
 
         textFit(ctx, "Color", 126, 150, 1f, 150, ink());

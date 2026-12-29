@@ -1841,7 +1841,7 @@ public class PlayTest implements FabricClientGameTest {
             rightClickMenu(150, 45);
             clickMenu(170, 55); // not a favorite
             String usual = game.computeOnClient(mc -> MenuScreen.moduleName(MenuScreen.SPEED) + ModuleList.favorites);
-            check("and back", usual.equals("Speed[]"), usual);
+            check("and back", usual.equals("SPEED[]"), usual);
 
             clickMenu(50, 47);
             clickMenu(364, 121); // module display

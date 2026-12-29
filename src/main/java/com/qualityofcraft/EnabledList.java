@@ -78,7 +78,7 @@ final class EnabledList {
         Text time = Theme.apply(StatusEffectUtil.getDurationText(effect, 1, tickRate).copy(), font());
         TextRenderer font = MinecraftClient.getInstance().textRenderer;
         return new Row(shown, time, InGameHud.getEffectTexture(effect.getEffectType()),
-                22 + font.getWidth(shown) + 5 + font.getWidth(time));
+                20 + font.getWidth(shown) + 6 + 5 + font.getWidth(time));
     }
 
     /** One below the other from the top, ending at this edge or starting there. */
